@@ -170,13 +170,13 @@
   .tip { position: fixed; pointer-events: none; background: #1f1f1e; color: #fff; font-size: 12px; padding: 6px 8px; border-radius: 4px; z-index: 10; display: none; white-space: nowrap; }
   .back { border: 1px solid var(--grid); background: var(--panel); border-radius: 4px; padding: 4px 10px; cursor: pointer; font: inherit; }
   .muted { color: var(--muted); }
-  svg text { font: 11px system-ui, sans-serif; fill: var(--ink); }   /* black chart text (the user's call) */
+  svg text { font: 11px system-ui, sans-serif; fill: var(--ink); }   /* black chart text */
   svg .lbl { fill: var(--ink); }
   .scroll { overflow-x: auto; }
   /* Moves list: 10 rows visible, the rest scroll; the column labels stay in view (sticky header). */
   .movescroll { overflow: auto; border-bottom: 1px solid var(--grid); }
   .movescroll th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
-  /* Phones (the user, 2026-11-27): one column, no fixed minimum width; charts keep a readable size and scroll
+  /* Phones: one column, no fixed minimum width; charts keep a readable size and scroll
      sideways instead of shrinking their text; tables scroll; form controls at 16 px so phones do not zoom in. */
   @media (max-width: 760px) {
     .wrap { min-width: 0; }
@@ -234,12 +234,12 @@
 <dialog id="helpdlg"><form method="dialog"><h3></h3><div class="helpbody"></div><div style="text-align:right"><button>Close</button></div></form></dialog>
 </div>
 <div class="tip" id="tip"></div>
-<script>const DATA_VERSION = "dev";   // push_site.py stamps each publish, so browsers never keep an older copy of the data</script>
+<script>const DATA_VERSION = "dev";   // the publish step stamps each publish, so browsers never keep an older copy of the data</script>
 <script src="data/summary.js?v=dev"></script>
 <script src="data/rank_graph.js?v=dev"></script>
 <script>
 "use strict";
-// Names fixed by the user (GoRanks/CLAUDE.md): phases and columns, in this order.
+// Fixed names: phases and columns, in this order.
 const PHASES = ["overall", "opening", "middle", "end"];
 const PHASE_NAMES = { overall: "Overall", opening: "Opening", middle: "Middle", end: "Endgame" };
 const COLUMNS = [
@@ -247,17 +247,17 @@ const COLUMNS = [
   ["mean_loss", "Avg Point Loss"], ["critical_top1", "Key Moment Top Move %"],
   ["difficulty_9d", "Game Difficulty (9d) %"], ["hard_positions", "Tough Spots (per game)"],
   ["hard_found_pct", "Key Move Found % (per game)"], ["engine_like_pct", "Engine Likeness %"],
-  // per-game measures, averaged over the rank's / band's games (the user, 2026-11-27; Overall rows only)
+  // per-game measures, averaged over the rank's / band's games (Overall rows only)
   ["x_move_quality_raw", "Move Quality"],
   ["x_score_swing", "Score Swing"], ["x_lead_changes", "Lead Changes"], ["x_steadiness", "Steadiness"], ["x_max_loss", "Biggest Loss"],
   ["x_pl_0", "< 0.5 pts"], ["x_pl_1", "0.5–2 pts"], ["x_pl_2", "2–5 pts"], ["x_pl_3", "5–10 pts"], ["x_pl_4", "10+ pts"],
   ["x_wl_0", "< 2 %"], ["x_wl_1", "2–5 %"], ["x_wl_2", "5–10 %"], ["x_wl_3", "10–20 %"], ["x_wl_4", "20 %+"],
-  // the second model's rank for the game (the user, 2026-11-27): V4, the neural network; V3 is the Performance Rank
+  // the second model's rank for the game: V4, the neural network; V3 is the Performance Rank
   ["x_rank_v5cal", "V5cal"],
 ];
-// Column chooser (the user, 2026-11-27): the tables show the original columns by default; the new measures appear when
+// Column chooser: the tables show the original columns by default; the new measures appear when
 // ticked in the "Columns" pop-up. The choice is remembered in this browser.
-// the user's defaults (2026-11-27): Games Analyzed, Best Move %, Accuracy, Match %, Avg Point Loss, Game Difficulty
+// the defaults: Games Analyzed, Best Move %, Accuracy, Match %, Avg Point Loss, Game Difficulty
 const DEFAULT_COLS = ["games", "top1", "accuracy", "match_pct", "mean_loss", "difficulty_9d"];
 const COL_GROUPS = [["Main measures", ["games", "moves", "top1", "accuracy", "match_pct", "mean_loss", "critical_top1", "difficulty_9d",
   "hard_positions", "hard_found_pct", "engine_like_pct"]], ["Move quality and volatility", ["x_move_quality_raw", "x_score_swing", "x_lead_changes", "x_steadiness", "x_max_loss"]],
@@ -332,8 +332,8 @@ const eraTitle = () => (pick.server ? " · " + SERVER_NAME[pick.server] : "") + 
 // The games' rows arrive in parts after the page is up (GR_SUMMARY_ADD, at the end of this script): the stamp says
 // how far that is.
 let partsLoaded = 0;
-// GoRankData's public build (run/gorankdata.sh public: window.GR_PUBLIC): the band and rank totals only, no game rows,
-// no player names, no Games tab (the user, 2026-12-08: "summaries only")
+// GoRankData's public build (window.GR_PUBLIC): summaries only, the band and rank totals: no game rows, no player
+// names, no Games tab
 const PUBLIC = !!window.GR_PUBLIC;
 if (PUBLIC) { data.game_parts = 0; const b = document.querySelector('nav [data-tab="games"]'); if (b) b.remove(); }
 function updateStamp() {
@@ -457,7 +457,7 @@ function phaseCharts(level, key, order) {
 // ---- the Data tab ------------------------------------
 const HOWTO_ROWS = (title, rows) => `<h3>${title}</h3><table>` +
   rows.map(([k, v]) => `<tr><td class="k">${k}</td><td>${v}</td></tr>`).join("") + `</table>`;
-// The Data tab: sources, inclusion, measures, the two rank models, limits. Short (the user, 2026-11-27).
+// The Data tab: sources, inclusion, measures, the two rank models, limits. Kept short.
 const MTABLE = rows => `<table class="mdef">` + rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join("") + `</table>`;
 const HOWTO = `<article class="method">
 <h2>Data</h2>
@@ -607,7 +607,7 @@ const lossText = v => v === null || v === undefined ? "–" : v < 0 ? `${(+v).to
 const playerInfo = (g, c) => {
   const r = (g.players[c] || {}).overall;
   // KGS / OGS: the server's own rank and its Fox equivalent (the tables group players by the Fox rank)
-  if (r) return `${r.player || COLOR_NAMES[c]} (${r.rank_orig ? `~ Fox ${r.rank}` : r.rank})`;   // a KGS / OGS player: the Fox equivalent only (the user, 2026-11-27)
+  if (r) return `${r.player || COLOR_NAMES[c]} (${r.rank_orig ? `~ Fox ${r.rank}` : r.rank})`;   // a KGS / OGS player: the Fox equivalent only
   const o = (g.players[c === "B" ? "W" : "B"] || {}).overall;   // a player without a usable rank: name from the game
   return o && o.opponent ? `${o.opponent} (unranked)` : "–";
 };
@@ -684,7 +684,7 @@ function games() {
 }
 
 // A game's report rows (its grades, every phase) live apart from its file, in data/rows/r_<b>.js (256 files; b = FNV-1a
-// of the id & 255, as tools/viewer_export.c rows_bucket): the game files stay the same when only the models change.
+// of the id & 255, as src/viewer_export.c rows_bucket): the game files stay the same when only the models change.
 function rowsBucket(id) {
   let h = 2166136261;
   for (const byte of new TextEncoder().encode(id)) { h ^= byte; h = Math.imul(h, 16777619) >>> 0; }
@@ -765,7 +765,7 @@ function boardSVG(board, n, marks) {   // the position after n moves; marks: {la
   }
   boardAt(board, n).forEach((col, k) => { const [x, y] = k.split(",").map(Number);
     s += `<circle cx="${pad + c * x}" cy="${pad + c * y}" r="${c * 0.47}" fill="${col === "B" ? "#1f1f1e" : "#f7f7f4"}" stroke="#333" stroke-width="${col === "B" ? 0 : 0.8}"/>`; });
-  // The user's scheme (2026-11-27): filled discs, no rings — blue = KataGo's Best Move for the move to play, green =
+  // The marks: filled discs, no rings — blue = KataGo's Best Move for the move to play, green =
   // the other moves the player could have chosen (marks.good: 20 %+ of the best move's visits, the Match % rule); a
   // small dot in the mover's colour = the move actually played next; a small contrasting dot on the last stone played.
   const disc = (mv, fill) => { const p = gtpXY(mv, size); if (p) s += `<circle cx="${pad + c * p[0]}" cy="${pad + c * p[1]}" r="${c * 0.4}" fill="${fill}" stroke="#ffffff" stroke-width="1"/>`; };
@@ -830,14 +830,14 @@ document.addEventListener("click", e => {
   dlg.querySelector(".helpbody").innerHTML = h.html;
   dlg.showModal();
 });
-// ---- game timeline, after Zhangqi's 吻合度 chart (the user's screenshots, 2026-11-27) ----------------------------
+// ---- game timeline, after Zhangqi's 吻合度 chart ----------------------------
 // Per player: a Best move lane (a mark on every move that was KataGo's first choice), a Good move lane (a mark on every
 // move with 20 %+ of the best move's visits, the Match % rule) carrying the highlights — runs of good play (at least
 // HL_MIN of the player's moves, at least HL_SHARE of them good, never two misses in a row), each labelled with the
 // level the player played at over it (the mean of the per-move levels: the Performance Rank model on the 12 moves
 // around each move) — then Key moments (Tough Spots, found ● / missed ✕) and Engine-like (the AI-like spans).
 // Marks join into bars where moves follow each other, as in Zhangqi's chart. Hover for details, click to go to a move.
-// Highlights (the user's design, 2026-11-27): built on the move quality — each informative move's closest policy
+// Highlights: built on the move quality — each informative move's closest policy
 // network (engine_rank.move_quality: 15k ... 9d, 12 = KataGo); moves every network would play carry none. A high-quality
 // move is one closest to 9d or KataGo (HL_HIGH+). A highlight: at least HL_MIN informative moves, at least HL_SHARE of
 // them high-quality, never two others in a row; labelled with the run's mean move quality. Runs at most HL_MERGE
@@ -960,12 +960,12 @@ function spansOf(list, color) {
   return out;
 }
 
-// ---- Rank curves (v3, the rank graph; the user's design, 2026-11-27) ----------------------------------------------
+// ---- Rank curves (v3, the rank graph) ----------------------------------------------
 // One chart per KataGo measure: for each declared rank, the median of that rank's games, per server; above 9d the
 // curve runs on (dashed) to KataGo's own value at 12 = AI. The grade measures first (with their weight in the
 // Performance Rank), then the curves shown for reference only. Colours: the site's categorical pair (KGS blue, OGS
 // orange) plus both servers in dark grey, dashed; all text black.
-// one line per phase (the user, 2026-11-27), in the site's phase colours; both servers together
+// one line per phase, in the site's phase colours; both servers together
 const CURVE_SERIES = [["overall", "Overall", "#2a78d6", ""], ["opening", "Opening", "#eb6834", ""], ["middle", "Middle", "#1baf7a", ""], ["end", "Endgame", "#eda100", ""]];
 const CURVE_FMT = {
   accuracy: v => v.toFixed(0), match_pct: v => v.toFixed(0) + " %", top1: v => Math.round(100 * v) + " %",
@@ -1034,9 +1034,8 @@ let cur = { id: null, game: null, move: 0 };
 
 const GAME_TABS = [["timeline", "Timeline"], ["phases", "Phases"], ["problems", "Problem moves"], ["charts", "Charts"],
   ["where", "Area Chart"], ["moves", "All moves"]];
-// The performance table, after Zhangqi's report (the user, 2026-11-27: "make the performance a table similar to
-// ZhangQi"): the level played and the main measures for the whole game and for each phase, Black and White side by
-// side. A phase's rank reads that phase's measures off the phase's own rank curves (V3); V5cal rates the whole game.
+// The performance table, after Zhangqi's report: the level played and the main measures for the whole game and for
+// each phase, Black and White side by side. A phase's rank reads that phase's measures off the phase's own rank curves (V3); V5cal rates the whole game.
 function perfTable(groups, ph) {
   if (!groups || !groups.length) return "";
   const has = v => v !== null && v !== undefined && v !== "";
@@ -1053,7 +1052,7 @@ function perfTable(groups, ph) {
 }
 function playerCard(g, c, r, phases) {   // phases: the player's rows per phase, once the game's file is loaded
   const v = (k, f) => r && r[k] !== null && r[k] !== undefined && r[k] !== "" ? f(r[k]) : "–";
-  // the level played in each part of the game (the user, 2026-11-27): the same measures read off each phase's curves
+  // the level played in each part of the game: the same measures read off each phase's curves
   const phaseRank = ph => { const p = phases && phases[ph]; return p && p.x_rank_v3 != null && p.x_rank_v3 !== "" ? rankText(+p.x_rank_v3) : "–"; };
   const byPhase = phases ? `<div class="perflabel">By phase (${esc(RANK_MODEL)}): ` + PHASES.map(ph => `${PHASE_NAMES[ph]} <b>${ph === "overall" && r && r.performance != null ? rankText(r.performance) : phaseRank(ph)}</b>`).join(" · ") + `</div>` : "";
   return `<div class="pcard"><div class="who"><span class="stone" style="background:${c === "B" ? "#1f1f1e" : "#fafaf7"}"></span>${esc(COLOR_NAMES[c])} · ${esc(playerInfo(g, c))}</div>
@@ -1233,7 +1232,7 @@ function problemMoves(d) {
 }
 
 // V3: the level this player played at in this game; ± = how much the measures disagree.
-function rankText(v) {   // 10 and 11 are the pro levels, shown as the number; 12 is AI (the user, 2026-11-27)
+function rankText(v) {   // 10 and 11 are the pro levels, shown as the number; 12 is AI
   if (v >= 10) return v >= 12 ? "AI" : v.toFixed(1);
   return v >= 1 ? `${v.toFixed(1)}d` : v <= 0 ? `${(1 - v).toFixed(1)}k` : v >= 0.5 ? "1d" : "1k"; }
 function perfText(r) {
@@ -1278,7 +1277,7 @@ function drawGame() {
           next: d.board.moves[cur.move - 1] && d.board.moves[cur.move - 1][1], nextColor: (d.board.moves[cur.move - 1] || [""])[0],
           own: cur.showOwn && d.board.own ? d.board.own[String(cur.move - 1)] : null }) +
       "";
-    // the current move's data: a strip between the player cards and the board (the user's layout, 2026-11-27)
+    // the current move's data: a strip between the player cards and the board
     const cell = (k, v) => `<div class="mcell"><div class="mv">${v}</div><div class="ml">${k}</div></div>`;
     document.getElementById("movestrip").innerHTML =
       `<div class="mhead"><b>${esc(label)}</b><span>${esc(boardKey)}</span></div><div class="mcells">` +
@@ -1371,8 +1370,8 @@ function whereCard(d, col) {
 </div>`;
 }
 
-// ---- print view (#print, #print/<id>): the analysis service's report and PDF (2026-11-30, the user: "the pdf should
-// produce the same details as the viewer"). Every game's page with all its tabs laid out one after another — player
+// ---- print view (#print, #print/<id>): the analysis service's report and PDF, with the same details as the
+// viewer. Every game's page with all its tabs laid out one after another — player
 // cards, the performance table for each phase, the final position, the timeline, the phases, the problem moves with a
 // board at each player's biggest losses, the charts, the area charts and every move — without controls. With several
 // games, a player whose name is in every game also gets the games' Performance Ranks combined.
@@ -1472,7 +1471,7 @@ show(["overview", "ranks", "games", "curves", "method", "game", "print"].include
 
 // ---- the games' rows, in parts ------------------------------------------------------------------------
 // summary.js holds the band and rank totals only, so the page is up at once; each game's Overall row comes in
-// data/summary_games_<n>.js (the user, 2026-11-27: "load things in chunks, otherwise it causes lag"). The parts are
+// data/summary_games_<n>.js (loading in chunks avoids lag). The parts are
 // fetched one after another; the games list and an open game are drawn again as their rows arrive.
 window.GR_SUMMARY_ADD = part => { for (const r of part) data.rows.push(r); };
 (function loadParts() {
