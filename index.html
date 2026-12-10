@@ -1674,9 +1674,19 @@ function models() {
   const kp = M.kpmc.map((g, i) => `<tr class="${i && g.round !== M.kpmc[i - 1].round ? "newgame" : ""}"><th scope="row" class="l">Round ${g.round.slice(1)} · ${g.color === "B" ? "Black" : "White"} · ${esc(g.player || "")}</th>` +
     kcols.map(([k]) => `<td>${rankHtml(rankText(g[k]))}</td>`).join("") +
     `<td>${g.zq.toFixed(1)}</td></tr>`).join("");
+  // inside each model: its own value for each rank (V4's calibration, MC2's score, LS2's scale position) and the step
+  // from the rank below, as a bar scaled to that model's average step: long bars are ranks the model sees far apart
+  const IN = M.internal || [], icol = [["V4 network reading", "NW1-C-020"], ["Comparison score", "MC2-C-000"], ["Scale position", "LS2-C-00B"]];
+  const avgStep = c => (IN[IN.length - 1][c + 1] - IN[0][c + 1]) / (IN.length - 1);
+  const inside = IN.map((row, i) => `<tr><th scope="row" class="l">${RANK_NAME(row[0])}</th>` + icol.map((_, c) => {
+    const v = row[c + 1], step = i ? v - IN[i - 1][c + 1] : null, w = step == null ? 0 : Math.max(0, Math.min(120, 30 * step / avgStep(c)));
+    return `<td>${v.toFixed(2)}</td><td class="l stepcell">${step == null ? "" : `<span class="stepbox"><span class="stepbar" style="width:${w.toFixed(0)}px"></span></span> <span class="mname">+${step.toFixed(2)}</span>`}</td>`; }).join("") + `</tr>`).join("");
+  const insideCard = IN.length ? `<div class="card"><h3>Inside each model</h3>
+  <p class="sub">Each model places a game on an internal scale before converting it to a rank. The table gives the value of each rank on that scale. The scales use different units and cannot be compared with each other. The bar shows the increase from the rank below, and the vertical line marks the model's average increase. A longer bar means the model separates those two ranks more clearly.</p>
+  <div class="scroll"><table class="mtable"><tr><th class="l">Rank</th>${icol.map(([t, n]) => `<th colspan="2" class="l">${t}<br><span class="mname">${n}</span></th>`).join("")}</tr>${inside}</table></div></div>` : "";
   // the learned scales: the two comparison-trained models' own value for each rank (data/models.js "internal": rank, V4,
   // MC2, LS2), put on a common 0-100 (15k = 0, AI = 100), as a chart and as a table with each step from the rank below
-  const IN = M.internal || [], LSC = [["Learned scale", "LS2-C-00B", 3, "--m-ls2"], ["Comparison-trained", "MC2-C-000", 2, "--m-mc2"]];
+  const LSC = [["Learned scale", "LS2-C-00B", 3, "--m-ls2"], ["Comparison-trained", "MC2-C-000", 2, "--m-mc2"]];
   const at = (i, c) => 100 * (IN[i][c] - IN[0][c]) / (IN[IN.length - 1][c] - IN[0][c]);
   const maxStep = IN.length ? Math.max(...LSC.flatMap(([, , c]) => IN.slice(1).map((_, i) => at(i + 1, c) - at(i, c)))) : 1;
   const scaleRows = IN.map((row, i) => `<tr><th scope="row" class="l">${RANK_NAME(row[0])}</th>` + LSC.map(([, , c, col]) => {
@@ -1696,6 +1706,7 @@ function models() {
   <p class="sub">The upper table shows the median rank each model estimates for players of each declared rank. The color shows how far the estimate is from the declared rank. The lower table shows the mean absolute error: the average distance in ranks between the estimated and declared rank, with the lowest in bold. Every game is tested on a model that was not trained on it.</p>
   <div class="scroll"><table class="mtable">${head}${scale}<tr class="sep"><th class="l" colspan="${names.length + 1}">Mean absolute error, in ranks</th></tr>${err}</table></div>
   <p class="mapkey">Estimated <span style="background:rgba(42,120,214,.45)"></span> below declared rank · <span style="background:rgba(235,104,52,.45)"></span> above declared rank</p></div>
+  ${insideCard}
   ${scaleCard}
   <div class="card"><h3>KPMC 2025</h3>
   <p class="sub">Seven games from the KPMC 2025 tournament, with the rank each model estimated for both players. The models were not trained on these games. Zhangqi's grades come from a separate system with its own scale.</p>
