@@ -36,6 +36,13 @@
   .stat { background: var(--band); border-radius: 4px; padding: 6px 10px; min-width: 110px; }
   .stat .sv { font-size: 16px; font-weight: 600; } .stat .sl { font-size: 11px; color: var(--ink); }
   h3.sub { font-size: 14px; margin: 18px 0 8px; }
+  /* the Models tab */
+  .stages { display: grid; gap: 10px; } .stage { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; }
+  .stage .snum { width: 24px; height: 24px; border-radius: 50%; background: var(--band); text-align: center; line-height: 24px; font-weight: 600; font-size: 12px; }
+  .stage.current .snum { background: var(--accent); color: #fff; } .stitle { font-weight: 600; } .sdesc { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+  .mname { color: var(--muted); font-size: 11px; font-weight: 400; } .badge { background: var(--accent); color: #fff; border-radius: 3px; padding: 0 5px; font-size: 10px; vertical-align: 1px; }
+  table.mtable th.l { text-align: left; } table.mtable td.best { font-weight: 700; } table.mtable td.na { color: var(--muted); }
+  table.mtable tr.sep th { padding-top: 14px; color: var(--ink); } table.mtable tr.errall th, table.mtable tr.errall td { border-bottom: 1px solid var(--grid); }
   .gamegrid { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 8px; }
   /* Game page (2026-11-27 redesign): player cards, a large board on the left, one tabbed analysis panel on the right */
   .pcards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 14px; }
@@ -225,6 +232,7 @@
   <button data-tab="ranks">Ranks</button>
   <button data-tab="games">Games</button>
   <button data-tab="curves">Rank curves</button>
+  <button data-tab="models">Models</button>
   <button data-tab="method">Data</button>
 </nav>
 <main id="main"></main>
@@ -237,6 +245,7 @@
 <script>const DATA_VERSION = "dev";   // the publish step stamps each publish, so browsers never keep an older copy of the data</script>
 <script src="data/summary.js?v=dev"></script>
 <script src="data/rank_graph.js?v=dev"></script>
+<script src="data/models.js?v=dev"></script>
 <script>
 "use strict";
 // Fixed names: phases and columns, in this order.
@@ -1440,6 +1449,48 @@ function printView(id) {
 
 function step(k) { if (!cur.game || !cur.game.board) return; cur.move = Math.max(1, Math.min(cur.game.board.moves.length + 1, cur.move + k)); drawGame(); }
 
+// ---- Models: how the grading models evolved, their rating scales side by side, and the KPMC 2025 games ----------
+const RANK_NAME = r => r >= 12 ? "AI" : r === 11 ? "Top pro" : r === 10 ? "Pro" : r >= 1 ? `${r}d` : `${1 - r}k`;
+const MODEL_STAGES = [
+  ["RC3-C-000", "Rank curves", "Each measure (Best Move %, Avg Point Loss, ...) has a curve: its median at every Fox rank. A game is placed where its measures sit on the curves, averaged. Simple and monotone: a better-played game never grades lower.", "earlier"],
+  ["NW1-C-000", "V4 network", "A small neural network over the same per-game measures, trained on the declared ranks with 5-fold cross-validation. It learns how the measures combine instead of averaging them.", "earlier"],
+  ["MM2-C-000", "Rank-trained, every move", "One network that reads every move (34 signals from KataGo and the 17 KataGo-Human rank profiles) and the game's summary, trained on the declared ranks. The most accurate grade overall.", "current"],
+  ["LS2-C-00B", "Learned scale", "The same inputs placed on a scale of play quality the model learns from comparisons; a second stage, fitted on the frozen scale, reads the position as a rank. Best for 15k-11k.", "current"],
+  ["MC2-C-000", "Comparison-trained", "The same network trained only on which of two sides played better (the higher declared rank), then read as a rank. Best for 1d and up, top pros and AI.", "current"],
+];
+function models() {
+  const M = window.GR_MODELS;
+  if (!M) { main.innerHTML = `<h2>Models</h2><p class="sub">The models' data (data/models.js) is not here.</p>`; return; }
+  const names = MODEL_STAGES.map(s => s[0]);
+  const shade = d => { const a = Math.min(1, Math.abs(d) / 3) * 0.45; return d < 0 ? `rgba(42,120,214,${a})` : `rgba(235,104,52,${a})`; };
+  const cell = (g, r) => g == null ? `<td class="na">–</td>` :
+    `<td style="background:${shade(g - r)}" data-tip="${RANK_NAME(r)} games: median grade ${rankText(g)} (${(g - r >= 0 ? "+" : "") + (g - r).toFixed(2)} ranks)">${g.toFixed(2)}</td>`;
+  const head = `<tr><th class="l">Declared rank</th>${MODEL_STAGES.map(s => `<th>${s[1]}<br><span class="mname">${s[0]}</span></th>`).join("")}</tr>`;
+  const scale = M.scale.map(([r, ...g]) => `<tr><th scope="row" class="l">${RANK_NAME(r)} <span class="mname">(${r})</span></th>${g.map(x => cell(x, r)).join("")}</tr>`).join("");
+  const err = M.error.groups.map((grp, i) => `<tr class="${i ? "" : "errall"}"><th scope="row" class="l">${grp === "all" ? "All sides" : grp === "pro" ? "Pro, top pro" : grp}` +
+    ` <span class="mname">${M.error.sides[i].toLocaleString()}</span></th>` + names.map(n => {
+      const v = M.error[n][i], best = Math.min(...names.map(m => M.error[m][i]));
+      return `<td class="${v === best ? "best" : ""}">${v.toFixed(2)}</td>`; }).join("") + `</tr>`).join("");
+  const stages = MODEL_STAGES.map(([n, t, d, k], i) => `<div class="stage ${k}"><div class="snum">${i < 2 ? i + 1 : 3}</div>` +
+    `<div><div class="stitle">${t} <span class="mname">${n}</span>${k === "current" ? ` <span class="badge">current</span>` : ""}</div><div class="sdesc">${d}</div></div></div>`).join("");
+  const K = M.kpmc_models, kcols = [["rc", `Rank curves<br><span class="mname">${K.rc}</span>`], ["nw", `V4 network<br><span class="mname">${K.nw}</span>`],
+    ["mm", `<span class="mname">MM2-C-000</span>`], ["ls", `<span class="mname">LS2-C-00B</span>`], ["mc", `<span class="mname">MC2-C-000</span>`]];
+  const kp = M.kpmc.map(g => `<tr><th scope="row" class="l">Round ${g.round.slice(1)} · ${g.color === "B" ? "Black" : "White"} · ${esc(g.player || "")}</th>` +
+    kcols.map(([k]) => `<td data-tip="${rankText(g[k])}">${g[k].toFixed(2)}</td>`).join("") +
+    `<td class="mname">${g.position.toFixed(2)}</td><td>${g.zq.toFixed(1)}</td></tr>`).join("");
+  const help = helpButton("Models", `<p>Each column is one model. A cell is the median grade the model gives the games of one declared rank, on the Fox scale (-14 = 15k, 0 = 1k, 1 = 1d, 9 = 9d, 10 = pro, 11 = top pro, 12 = AI). A perfect scale reads the declared rank back: orange cells grade the rank higher than declared, blue cells lower.</p><p>Every grade is held-out: the model never trained on that game (5-fold cross-validation, folds by game). The rank curves are the exception: few numbers, fitted on all the games.</p><p>Mean error: the average distance between the grade and the declared rank, on the same ${M.common_sides.toLocaleString()} sides for every model. AI games are graded by the current models only.</p>`);
+  main.innerHTML = `<h2>Models ${help}</h2>
+  <p class="sub">How GoRanks grades a game, from the first model to the current three. Every grade is a rank on the Fox scale.</p>
+  <div class="card"><h3>From curves to networks</h3><div class="stages">${stages}</div></div>
+  <div class="card"><h3>The rating scales</h3>
+  <p class="sub">The median grade of each declared rank's games, and below, the mean error. The same ${M.common_sides.toLocaleString()} held-out sides for every model; lower error is better (best in bold).</p>
+  <div class="scroll"><table class="mtable">${head}${scale}<tr class="sep"><th class="l" colspan="${names.length + 1}">Mean error (ranks), by declared rank</th></tr>${err}</table></div>
+  <p class="mapkey">Graded <span style="background:rgba(42,120,214,.45)"></span> lower than declared · <span style="background:rgba(235,104,52,.45)"></span> higher than declared</p></div>
+  <div class="card"><h3>Showcase: KPMC 2025</h3>
+  <p class="sub">The seven games of the KPMC 2025 tournament (professionals and top amateurs; public records), never trained on. Each side's overall grade from every model, the learned-scale model's own position, and Zhangqi's grade (its own scale) for reference.</p>
+  <div class="scroll"><table class="mtable"><tr><th class="l">Game · side</th>${kcols.map(c => `<th>${c[1]}</th>`).join("")}<th>LS2 position</th><th>Zhangqi</th></tr>${kp}</table></div></div>`;
+}
+
 // ---- routing, hover -----------------------------------------------------------------------------
 let shown = { tab: "overview", arg: undefined };
 function show(tab, arg) {
@@ -1447,7 +1498,7 @@ function show(tab, arg) {
   shown = { tab, arg };
   if (tab !== "game") cur = { id: null, game: null, move: 0 };
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-  ({ overview, ranks, games, curves: rankCurves, method: () => { main.innerHTML = HOWTO; }, game: () => gameView(arg), print: () => printView(arg) })[tab]();
+  ({ overview, ranks, games, curves: rankCurves, models, method: () => { main.innerHTML = HOWTO; }, game: () => gameView(arg), print: () => printView(arg) })[tab]();
   location.hash = arg ? `${tab}/${encodeURIComponent(arg)}` : tab;
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.tab));
@@ -1467,7 +1518,7 @@ document.addEventListener("mousemove", e => {
   else tip.style.display = "none";
 });
 const [t0, a0] = location.hash.slice(1).split("/");
-show(["overview", "ranks", "games", "curves", "method", "game", "print"].includes(t0) ? t0 : "overview", a0 ? decodeURIComponent(a0) : undefined);
+show(["overview", "ranks", "games", "curves", "models", "method", "game", "print"].includes(t0) ? t0 : "overview", a0 ? decodeURIComponent(a0) : undefined);
 
 // ---- the games' rows, in parts ------------------------------------------------------------------------
 // summary.js holds the band and rank totals only, so the page is up at once; each game's Overall row comes in
