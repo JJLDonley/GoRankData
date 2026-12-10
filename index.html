@@ -677,6 +677,12 @@ function about() {
   <li><b>Estimation.</b> The models are trained on games where the ranks are known. They are then tested on games they were not trained on, and the difference between the estimated and declared rank gives their accuracy.</li>
 </ol>
 
+<h3>The rank scale</h3>
+<p>Ranks follow the Fox scale from 15k up to 1k, then from 1d up to 9d. Three levels continue above 9d: 10 is Pro, 11 is Top pro and 12 is AI.</p>
+<p>The 10 does not mean Fox 10d. The two are close in strength, but 10 is the level of professional play, learned from professional games.</p>
+<p>Each step counts as one rank, so an estimate of 5k for a declared 3k is an error of two ranks. The steps are not equal in strength: the difference between 8d and 9d is much larger than between 8k and 7k.</p>
+<p>Estimates have decimals because a model can place a player between two ranks. Kyu numbers fall as strength rises, so 4.8k is slightly stronger than 5k, while 4.8d is slightly weaker than 5d.</p>
+
 <h3>Pages</h3>
 ${MTABLE([
   [`<a href="#overview">Overview</a>`, "Statistics by rank band."],
