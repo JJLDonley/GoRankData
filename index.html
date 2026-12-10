@@ -172,6 +172,9 @@
   .card .unit { color: var(--muted); font-size: 11px; }
   .keys { display: flex; gap: 16px; font-size: 12px; color: var(--ink-2); margin: 6px 0 0; flex-wrap: wrap; }
   .keys span::before { content: ""; display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+  .filters label.chk { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  .filters label.chk input { padding: 0; }
+  p.note { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
   .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
   .filters select, .filters input { font: inherit; padding: 4px 8px; border: 1px solid var(--grid); border-radius: 4px; background: var(--panel); }
   .tip { position: fixed; pointer-events: none; background: #1f1f1e; color: #fff; font-size: 12px; padding: 6px 8px; border-radius: 4px; z-index: 10; display: none; white-space: nowrap; }
@@ -246,6 +249,7 @@
 <script src="data/summary.js?v=dev"></script>
 <script src="data/rank_graph.js?v=dev"></script>
 <script src="data/models.js?v=dev"></script>
+<script src="data/summary_range.js?v=dev"></script>
 <script>
 "use strict";
 // Fixed names: phases and columns, in this order.
@@ -305,6 +309,8 @@ const WRAP = { "Games Analyzed": "Games<br>Analyzed", "Moves Analyzed": "Moves<b
   "Engine Likeness %": "Engine<br>Likeness %", "AI-like span (moves)": "AI-like span<br>(moves)" };
 const head = t => WRAP[t] || esc(t);
 const MIN_MOVES = 50;
+const MIN_GAMES = 200;   // a band or rank row with fewer games is greyed: too few to read much into
+const thinRow = r => r.moves < MIN_MOVES || (r.level !== "game" && r.games !== undefined && r.games < MIN_GAMES);
 const CHARTS = [   // [column, title, unit, transform]
   ["top1", "Best Move %", "% of moves", v => 100 * v],
   ["mean_loss", "Avg Point Loss", "points per move", v => v],
@@ -323,7 +329,7 @@ const SERVERS = [["kgs", "KGS"], ["ogs", "OGS"], ["fox", "Fox"], ["pro", "Pro"],
 const SERVER_NAME = Object.fromEntries(SERVERS);
 const COLORS = [["B", "Black"], ["W", "White"]];   // a rank's Black and White players are measured apart
 const COLOR_NAME = Object.fromEntries(COLORS);
-let pick = { band: "", era: "", server: "", color: "", by: "" };   // the dropdown choices (shared by every tab)
+let pick = { band: "", era: "", server: "", color: "", by: "", phases: false };   // the dropdown choices (shared by every tab)
 // "Ranked by": the band and rank rows as each model files the games (data/summary_by_<model>.js: the same games and measures,
 // each side under the rank the model grades it, rounded); "" = the declared ranks
 const RANKED_BY = [["", "Declared rank"], ["mm2", "MM2-C-000"], ["ls2", "LS2-C-00B"], ["mc2", "MC2-C-000"]];
@@ -353,12 +359,15 @@ let partsLoaded = 0;
 // names, no Games tab
 const PUBLIC = !!window.GR_PUBLIC;
 if (PUBLIC) { data.game_parts = 0; const b = document.querySelector('nav [data-tab="games"]'); if (b) b.remove(); }
+// player-games in the totals: each game once per player (a game's two players can be in two rank rows)
+function sidesInTotals() {
+  return data.rows.filter(r => r.level === "rank" && r.era === "all" && r.server === "all" && r.color === "all" && r.phase === "overall")
+    .reduce((s, r) => s + (r.player_games || 0), 0);
+}
 function updateStamp() {
   const parts = data.game_parts || 0;
-  if (PUBLIC) {   // the games behind the totals: the rank rows of the whole selection
-    const n = data.rows.filter(r => r.level === "rank" && r.era === "all" && r.server === "all" && r.color === "all" && r.phase === "overall")
-      .reduce((s, r) => s + (r.games || 0), 0);
-    document.getElementById("stamp").textContent = `Generated ${data.generated || "?"} · ${n.toLocaleString()} games in the totals`;
+  if (PUBLIC) {
+    document.getElementById("stamp").textContent = `Generated ${data.generated || "?"} · ${sidesInTotals().toLocaleString()} player-games in the totals`;
     return;
   }
   document.getElementById("stamp").textContent = `Generated ${data.generated || "?"} · ${new Set(rows.filter(r => r.level === "game").map(r => r.id)).size} games · ` +
@@ -391,19 +400,21 @@ function fmt(col, v) {
 // ---- tables ------------------------------------------------------------------------------------
 function groupedTable(groups, firstHeader, cols, opts = {}) {
   // groups: [{label, rows: {phase: row}, onclick?}]
-  let h = `<div class="scroll"><table><tr><th class="l">${firstHeader}</th><th class="l">Phase</th>` +
+  const phases = opts.phases || pick.phases ? PHASES : ["overall"], showPh = phases.length > 1;   // "Phases" off: Overall only
+  let h = `<div class="scroll"><table><tr><th class="l">${firstHeader}</th>${showPh ? `<th class="l">Phase</th>` : ""}` +
           cols.map(c => `<th>${head(c[1])}</th>`).join("") + "</tr>";
   groups.forEach((g, gi) => {
-    PHASES.forEach(ph => {
+    phases.forEach(ph => {
       const r = g.rows[ph];
       if (!r) return;
       const cls = [gi % 2 === 0 ? "shade" : "", ph === "overall" ? "first" : "",
-                   opts.muteThin !== false && r.moves < MIN_MOVES ? "thin" : "", g.click ? "click" : ""].join(" ");
+                   opts.muteThin !== false && thinRow(r) ? "thin" : "", g.click ? "click" : ""].join(" ");
       h += `<tr class="${cls}" ${g.click ? `data-go="${esc(g.click)}"` : ""}><td class="l">${ph === "overall" ? esc(g.label) + (g.sub ? `<div class="cellnote">${esc(g.sub)}</div>` : "") : ""}</td>` +
-           `<td class="l">${PHASE_NAMES[ph]}</td>` + cols.map(c => `<td>${esc(fmt(c[0], r[c[0]]))}</td>`).join("") + "</tr>";
+           (showPh ? `<td class="l">${PHASE_NAMES[ph]}</td>` : "") + cols.map(c => `<td>${esc(fmt(c[0], r[c[0]]))}</td>`).join("") + "</tr>";
     });
   });
-  return h + "</table></div>";
+  return h + "</table></div>" + (groups.some(g => Object.values(g.rows).some(r => r.level !== "game" && thinRow(r)))
+    ? `<p class="note">Grey rows: fewer than ${MIN_GAMES} games.</p>` : "");
 }
 
 function levelGroups(level, key, order) {
@@ -422,9 +433,10 @@ function lineChart(title, unit, xs, series, opts = {}) {
   const W = 400, H = 220, L = 44, R = 70, T = 14, B = 36;
   const all = series.flatMap(s => s.points.map(p => p.y)).filter(v => v !== null);
   if (!all.length) return "";
-  let lo = Math.min(0, ...all), hi = Math.max(...all);
+  let lo = opts.fit ? Math.min(...all) : Math.min(0, ...all), hi = Math.max(...all);   // fit: the axis spans the data only
   if (hi === lo) hi = lo + 1;
   hi += (hi - lo) * 0.08;
+  if (lo < 0 || opts.fit) lo -= (hi - lo) * 0.04;
   const x = i => L + (xs.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (xs.length - 1));
   const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(title)}">`;
@@ -432,7 +444,7 @@ function lineChart(title, unit, xs, series, opts = {}) {
   for (let k = 0; k <= ticks; k++) {
     const v = lo + (hi - lo) * k / ticks, yy = y(v);
     s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="${css("--grid")}"/>` +
-         `<text x="${L - 6}" y="${yy + 4}" text-anchor="end">${+v.toFixed(v < 10 ? 1 : 0)}</text>`;
+         `<text x="${L - 6}" y="${yy + 4}" text-anchor="end">${+v.toFixed(hi - lo < 3 ? 2 : Math.abs(v) < 10 ? 1 : 0)}</text>`;
   }
   const every = Math.ceil(xs.length / 16);
   xs.forEach((lab, i) => { if (i % every === 0) s += `<text x="${x(i)}" y="${H - B + 16}" text-anchor="middle">${esc(lab)}</text>`; });
@@ -454,6 +466,61 @@ function lineChart(title, unit, xs, series, opts = {}) {
   return `<div class="card"><h3>${esc(title)}</h3><div class="unit">${esc(unit)}</div>${s}</div>`;
 }
 
+// Declared rank vs the models: per rank, the games filed by their declared rank and by each model's grade (data/summary_range.js:
+// each measure's average and the averages of the rank's lowest and highest quarter of games on it)
+const COMPARE = [["declared", "Declared rank", "--ink"], ["mm2", "MM2-C-000", "--c-overall"], ["ls2", "LS2-C-00B", "--c-middle"],
+                 ["mc2", "MC2-C-000", "--c-opening"]];
+// A range chart: per rank, one bar per series from the low end to the high end, a dot at the average
+function rangeChart(title, unit, xs, series) {
+  const W = 1200, H = 420, L = 44, R = 10, T = 14, B = 36;
+  const all = series.flatMap(s => s.points.flatMap(p => p ? [p.lo, p.hi] : []));
+  if (!all.length) return "";
+  let lo = Math.min(...all), hi = Math.max(...all);
+  const pad = (hi - lo) * 0.05; lo -= pad; hi += pad;
+  const slot = (W - L - R) / xs.length, bw = Math.max(1.5, slot / (series.length + 1));
+  const x = (i, k) => L + i * slot + (k + 1) * slot / (series.length + 1);
+  const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  let s = `<svg class="full" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(title)}">`;
+  for (let k = 0; k <= 4; k++) {
+    const v = lo + (hi - lo) * k / 4, yy = y(v);
+    s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="${css("--grid")}"/>` +
+         `<text x="${L - 6}" y="${yy + 4}" text-anchor="end">${+v.toFixed(hi - lo < 3 ? 2 : Math.abs(v) < 10 ? 1 : 0)}</text>`;
+  }
+  xs.forEach((lab, i) => { s += `<text x="${L + (i + 0.5) * slot}" y="${H - B + 16}" text-anchor="middle">${esc(lab)}</text>`; });
+  series.forEach((se, k) => se.points.forEach((p, i) => {
+    if (!p) return;
+    const xx = x(i, k);
+    s += `<line x1="${xx}" x2="${xx}" y1="${y(p.lo)}" y2="${y(p.hi)}" stroke="${se.color}" stroke-width="${bw}" stroke-opacity="${p.thin ? .35 : .8}"/>` +
+         `<circle cx="${xx}" cy="${y(p.mid)}" r="${Math.max(1.6, bw * .75)}" fill="#fff" stroke="${se.color}" stroke-width="1.2"/>` +
+         `<rect x="${xx - slot / (series.length + 1) / 2}" width="${slot / (series.length + 1)}" y="${y(p.hi)}" height="${Math.max(4, y(p.lo) - y(p.hi))}" fill="transparent" data-tip="${esc(p.tip)}"/>`;
+  }));
+  s += "</svg>";
+  return `<div class="card"><h3>${esc(title)}</h3><div class="unit">${esc(unit)}</div>${s}</div>`;
+}
+function compareCharts() {
+  const G = window.GR_RANGE;
+  if (G && G.declared) {   // the range view: per rank, the lowest quarter's average to the highest quarter's
+    const order = Object.keys(G.declared).filter(rk => rk !== "AI").sort((a, b) => rankValue(a) - rankValue(b));
+    const keys = `<div class="keys">${COMPARE.map(([, n, c]) => `<span style="--c:${css(c)}">${n}</span>`).join("")}</div>`;
+    const pickM = CHARTS.find(c => c[0] === pick.rangeCol) || CHARTS[0];   // one measure at a time, full width
+    const sel = `<div class="filters">Measure <select id="rangepick">${CHARTS.map(([c, t]) =>
+      `<option value="${c}" ${c === pickM[0] ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
+    const cards = [pickM].map(([col, title, unit, tf]) => rangeChart(title, unit, order, COMPARE.filter(([k]) => G[k]).map(([k, name, c]) => ({
+      name, color: css(c),
+      points: order.map(rk => {
+        const e = G[k][rk] && G[k][rk][col];
+        if (!e) return null;
+        const [mid, lo, hi, n] = e.map((v, j) => j < 3 ? tf(v) : v);
+        return { mid, lo, hi, thin: n < MIN_GAMES,
+                 tip: `${rk} · ${name}: average ${fmt(col, e[0])}, lowest quarter ${fmt(col, e[1])}, highest quarter ${fmt(col, e[2])} (${n} player-games)` };
+      }),
+    })))).join("");
+    return `<h2>Declared rank vs the models</h2><p class="note">All games, both colours, Overall, 15k to top pro. For each rank and each
+      view (the declared rank, or the rank a model grades the game), a bar from the average of the rank's lowest quarter of games on that measure to the
+      average of its highest quarter; the dot is the rank's average. Faint bars: fewer than ${MIN_GAMES} player-games.</p>` + sel + keys + cards;
+  }
+  return "";
+}
 function phaseCharts(level, key, order) {
   const keys = `<div class="keys">${PHASES.map(p => `<span style="--c:${COLOR[p]}">${PHASE_NAMES[p]}</span>`).join("")}</div>`;
   const cards = CHARTS.map(([col, title, unit, tf]) => lineChart(title, unit, order, PHASES.map(ph => ({
@@ -463,7 +530,7 @@ function phaseCharts(level, key, order) {
       let v = r ? r[col] : null;
       if (col === "hard_found_pct" && r && (r.hard_total ?? r.hard_positions) < 5) v = null;
       v = v === null || v === undefined || v === "" ? null : tf(+v);
-      return { x: i, y: v, thin: r && r.moves < MIN_MOVES,
+      return { x: i, y: v, thin: r && thinRow(r),
                tip: r ? `${k} · ${PHASE_NAMES[ph]}: ${fmt(col, r[col])} (${r.moves} moves, ${r.player_games} games)` : "" };
     }),
   })))).join("");
@@ -474,76 +541,111 @@ function phaseCharts(level, key, order) {
 // ---- the Data tab ------------------------------------
 const HOWTO_ROWS = (title, rows) => `<h3>${title}</h3><table>` +
   rows.map(([k, v]) => `<tr><td class="k">${k}</td><td>${v}</td></tr>`).join("") + `</table>`;
-// The Data tab: sources, inclusion, measures, the two rank models, limits. Kept short.
+// The Data tab: the games, how to read the tables, the measures, the rank models, limits.
 const MTABLE = rows => `<table class="mdef">` + rows.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join("") + `</table>`;
 const HOWTO = `<article class="method">
 <h2>Data</h2>
 
-<h3>Sources</h3>
+<h3>Games</h3>
 ${MTABLE([
-  ["Fox", "Fox Weiqi games (featurecat go-dataset), 15k–9d, plus Fox games of professionals. The base scale: every rank on this site is a Fox rank."],
-  ["Pro", "Professional records (kifudepot.net) and Fox professional accounts, as Pro and Top pro."],
+  ["Fox", "Fox Weiqi games (featurecat go-dataset), 15k–9d. Every rank on this site is a Fox rank."],
+  ["Pro", "Games of professionals on Fox, and professional records (kifudepot.net), as Pro and Top pro."],
   ["AI", "CGOS games between engines."],
-  ["The pool", "The games the models train on (the clean pool): the tables count exactly these. KGS and OGS games are graded for testing only and are not in the tables."],
-  ["Tournament", "KPMC 2025 (Models tab). Graded, not counted in totals, not trained on."],
+  ["In the tables", `${sidesInTotals().toLocaleString()} player-games: each game counts once for each player. The models are trained on these games, except about 300 player-games (mostly top pro) that no model has graded.`],
+  ["Not in the tables", "KGS and OGS games (used only to test the models) and the KPMC 2025 tournament (graded on the Models tab). No model is trained on them."],
 ])}
 
 <h3>Included games</h3>
 <ul>
   <li>19×19, 100 moves or more, fully analysed.</li>
-  <li>Both players 15k–9d, or Fox Pro / Top pro / AI.</li>
-  <li>Players at most 2 ranks apart. Wider gaps are graded and listed ("Rank gap over 2") but not counted or trained on.</li>
-  <li>No bots, no accounts flagged for AI use; a player whose moves after move 40 are 90 %+ KataGo's first choice (20+ such moves) is left out as likely AI (pros and AI games apart).</li>
-  <li>Ranked by: the declared rank, or the rank a model grades each game (MM2-C-000, LS2-C-00B, MC2-C-000): the same games and measures, each side filed under the model's grade rounded to a rank. A model's grade of a game it trained on comes from the fold that held it out.</li>
+  <li>Both players 15k–9d, professional or AI, at most 2 ranks apart.</li>
+  <li>No bots and no accounts flagged for AI use.</li>
+  <li>Likely AI use left out: a player with 20 or more moves after move 40, at least 90 % of them KataGo's first choice (professionals and AI games are exempt).</li>
 </ul>
+
+<h3>Reading the tables</h3>
+${MTABLE([
+  ["Rank bands", "K1 15k–13k, K2 12k–10k, K3 9k–7k, K4 6k–4k, K5 3k–1k, D1-3, D4-6, D7-9, Pro (with Top pro), AI."],
+  ["Ranked by", "Declared rank: the rank the player held. A model: the rank that model gives the player's game, rounded. Same measures, filed differently."],
+  ["Games Analyzed", "Games with at least one player in the row. A game whose players are in two rows counts in both."],
+  ["Phases", "Off: the whole game. On: also Opening (moves 1–60), Middle (61–150) and Endgame (151+)."],
+  ["Server, Era, Colour", "Show part of the games. Era: before AI (to 2015), early AI (2016–18), current (2019 on)."],
+  ["Grey rows", `Fewer than ${MIN_GAMES} games: read with care.`],
+  ["Declared rank vs the models", "The chart on the Ranks tab. Each bar runs from the average of the lowest quarter of a rank's games on that measure to the average of the highest quarter. Dot: the average of all of them."],
+  ["Rank curves", "Each measure's median at each declared rank: the first model, RC3-C-000. Ranked by does not change it."],
+])}
 
 <h3>Analysis</h3>
 ${MTABLE([
-  ["KataGo", "A search of every position: best move, candidates' visits, score and ownership."],
+  ["KataGo", "b18c384nbt, 1,000 visits on every position: the best move, the other candidates, score and ownership."],
   ["KataGo-Human", "KataGo's human network at 17 rank profiles (20k–9d): how likely a player of each rank is to play each move."],
-  ["Point Loss", "Score lead before the move minus after it, for the mover. Negative counts as 0; at most 30 per move."],
+  ["Point Loss", "Score lead before the move minus after it, for the player who moved. Below 0 counts as 0; at most 30 per move."],
 ])}
 
-<h3>Measures</h3>
-<p>Per phase: Overall, Opening (moves 1–60), Middle (61–150), Endgame (151+).</p>
+<h3>Main measures</h3>
 ${MTABLE([
-  ["Best Move %", "Moves that were KataGo's first choice."],
-  ["Accuracy", "Hawk Eye: the move's visits as a % of the best move's (100 for the best, 0 if unlisted), averaged."],
-  ["Match %", "Moves with at least 20 % of the best move's visits."],
-  ["Avg Point Loss", "Mean Point Loss per move."],
-  ["Key Moment Top Move %", "Best Move % in positions where players of the same rank lose 0.5+ points on average."],
-  ["Game Difficulty (9d) %", "How often a 9d would lose 2.5%+ win rate in the player's positions."],
-  ["Tough Spots", "Positions where a 9d loses 2.5%+ win rate at least half the time, per game."],
-  ["Key Move Found %", "Tough Spots where the player lost less than 2.5% win rate."],
-  ["Engine Likeness %", "Moves (41 on, game not decided) more likely from an engine than from a human of that rank. Not calibrated: a hint, not proof."],
-  ["Move Quality", "Which rank profile, or KataGo, the player's moves are closest to."],
-  ["Positional play", "Same Area %, direction and local errors, resolved and lower-value areas, shapes, forcing moves."],
+  ["Best Move %", "Moves that were KataGo's first choice, or lost at most 0.1 points."],
+  ["Accuracy", "The move's visits as a % of the most-visited move's (100 for the best, 0 if KataGo did not consider it), averaged."],
+  ["Match %", "Moves with at least 20 % of the most-visited move's visits."],
+  ["Avg Point Loss", "Average Point Loss per move."],
+  ["Key Moment Top Move %", "KataGo's first choice played, in positions where players of the declared rank lose 0.5+ points on average."],
+  ["Game Difficulty (9d) %", "How often a 9d would lose 2.5 %+ win rate in the player's positions."],
+  ["Tough Spots", "Positions where a 9d loses 2.5 %+ win rate at least half the time, per game."],
+  ["Key Move Found %", "Tough Spots where the player lost less than 2.5 % win rate."],
+  ["Engine Likeness %", "Moves (41 on, lead within 30 points) that look more like an engine's than a human's of that rank. A hint, not proof."],
+])}
+
+<h3>More columns</h3>
+<p>Under Columns.</p>
+${MTABLE([
+  ["Move Quality", "The rank profile, or KataGo, the player's moves are closest to."],
+  ["Score Swing", "Average change of the lead per move, both players."],
+  ["Lead Changes", "Times the lead passed from one player to the other."],
+  ["Steadiness", "Spread (standard deviation) of the player's point losses: lower is steadier."],
+  ["Biggest Loss", "The player's largest single point loss."],
+  ["Loss classes", "Moves per game by points lost (under 0.5 to 10+) or win rate lost (under 2 % to 20 %+)."],
+])}
+
+<h3>Positional play</h3>
+<p>The board is split into 9 areas: four corners, four sides and the centre.</p>
+${MTABLE([
+  ["Same Area %", "Moves in the same area as KataGo's best move."],
+  ["Direction Errors %", "Moves losing 0.5+ points in a different area from the best move."],
+  ["Local Errors %", "Moves losing 0.5+ points in the same area as the best move."],
+  ["Resolved-Area Play %", "Moves where the territory is already settled, while the best move is not."],
+  ["Lower-Value Area %", "Moves in a different area losing 1+ points."],
+  ["Forced Error %", "When forced to answer nearby (anything elsewhere loses 3+ points): nearby answers that lose 2+ points."],
+  ["Forcing Success %", "The player's forcing moves after which the opponent's reply loses 2+ points."],
+  ["Same Shape %", "Moves making the same kind of shape as the best move."],
+  ["Empty Triangle %", "Moves making an empty triangle."],
 ])}
 
 <h3>Rank models</h3>
-<p>Each grades the level played in one game, not the player's rank: the tables show the average grade of a rank's or band's games. A game the model trained on is graded by the model of the fold that held it out, so no grade has seen its own game. The Models tab compares them.</p>
+<p>Each grades the level played in one game, not the player. The tables show the average of those grades. A game a model trained on is graded by a copy that never saw it. The Models tab compares all five models, including the two earlier ones.</p>
 ${MTABLE([
-  ["MM2-C-000 · rank-trained", "One network reads every move (34 signals from KataGo and the 17 KataGo-Human rank profiles) and the game's summary, trained on the declared ranks. The most accurate overall; best for 10k-1k and pros."],
-  ["LS2-C-00B · learned scale", "The same inputs placed on a scale of play quality learned from comparisons, then read as a rank by a second stage. Best for 15k-11k."],
-  ["MC2-C-000 · comparison-trained", "The same network trained on which of two sides played better, then read as a rank. Best for 1d and up, top pros and AI."],
-  ["Scale", "15k–9d as Fox (-14 = 15k, 0 = 1k, 1 = 1d, 9 = 9d), 10 professional, 11 top professional, 12 AI."],
-  ["Level check", "On held-out games the three are within 1.5-1.6 ranks of the declared rank on average; one game can sit well above or below the player's rank: that is the level of that game."],
+  ["MM2-C-000 · rank-trained", "Reads every move (34 signals from KataGo and KataGo-Human) and the game's summary; trained on the declared ranks. The most accurate overall; best for 10k–1k and pros."],
+  ["LS2-C-00B · learned scale", "The same inputs placed on a scale of play quality learned from comparisons, then read as a rank. Best for 15k–11k."],
+  ["MC2-C-000 · comparison-trained", "The same network, trained on which of two players played better, then read as a rank. Best for 1d–9d, top pros and AI."],
+  ["Scale", "-14 = 15k, 0 = 1k, 1 = 1d, 9 = 9d, 10 = Pro, 11 = Top pro, 12 = AI."],
+  ["Accuracy", (() => { const M = window.GR_MODELS; if (!M) return "See the Models tab.";
+    return "Average distance from the declared rank on games the model had not seen: " + ["MM2-C-000", "LS2-C-00B", "MC2-C-000"].map(m => `${m} ${M.error[m][0].toFixed(2)} ranks`).join(", ") + "."; })()],
 ])}
-
+${PUBLIC ? "" : `
 <h3>Game page</h3>
 ${MTABLE([
-  ["Performance", "V3 rank and main measures per phase, Black and White."],
+  ["Performance", "Rank and main measures per phase, Black and White."],
   ["Timeline", "Best and good moves, highlights (runs of high-quality moves), key moments, engine-like spans."],
   ["Board", "Blue: KataGo's best. Green: other good moves. Dot: the move played."],
   ["Area Chart", "Where each player played compared with KataGo, by corner, side and centre."],
-])}
+])}`}
 
 <h3>Limits</h3>
 <ul>
-  <li>One game is a small sample.</li>
-  <li>Declared ranks are approximate; the model views file each game by its own grade, so a rank's row there is the games the model places at that rank.</li>
+  <li>One game is a small sample: its grade can sit well above or below the player's rank.</li>
+  <li>Declared ranks are approximate, and neighbouring ranks overlap heavily.</li>
+  <li>Rows ranked by a model show what that model calls each rank. They do not test whether it is right.</li>
   <li>Openings read high: memorised sequences match KataGo at any strength.</li>
-  <li>Engine Likeness is not evidence of AI use on its own.</li>
+  <li>Engine Likeness alone is not evidence of AI use.</li>
 </ul>
 </article>`;
 
@@ -563,7 +665,7 @@ function eraOptions() {   // Server and Era: a KGS rank and an OGS rank are diff
 }
 function bandSelect(order, onchange) {
   return `<div class="filters">Rank band <select id="bandpick"><option value="">All</option>` +
-    order.map(b => `<option ${b === pick.band ? "selected" : ""}>${b}</option>`).join("") + `</select> ${eraOptions()} ${columnsButton()}</div>`;
+    order.map(b => `<option ${b === pick.band ? "selected" : ""}>${b}</option>`).join("") + `</select> ${eraOptions()} <label class="chk"><input type="checkbox" id="phasepick" ${pick.phases ? "checked" : ""}> Phases</label> ${columnsButton()}</div>`;
 }
 function hookEra(redraw) {
   const el = document.getElementById("erapick");
@@ -587,6 +689,8 @@ function hookEra(redraw) {
 function hookBand(redraw) {
   const el = document.getElementById("bandpick");
   if (el) el.onchange = e => { pick.band = e.target.value; redraw(); };
+  const pp = document.getElementById("phasepick");
+  if (pp) pp.onchange = e => { pick.phases = e.target.checked; redraw(); };
   const cb = document.getElementById("colbtn");
   if (cb) cb.onclick = () => openColumns(redraw);
   hookEra(redraw);
@@ -608,7 +712,10 @@ function ranks() {
   const order = pick.band ? all.filter(rk => rows.some(r => r.level === "rank" && r.rank === rk && r.band === pick.band)) : all;
   main.innerHTML = `<h2>Ranks${pick.band ? " in " + pick.band : ""}${eraTitle()}</h2>` + bandSelect(bandsHere) +
     groupedTable(levelGroups("rank", "rank", order), "Rank", visibleCols()) +
+    (pick.band ? "" : compareCharts()) +
     `<h2>By individual rank${pick.band ? " in " + pick.band : ""}</h2>` + phaseCharts("rank", "rank", order);
+  const rp = document.getElementById("rangepick");
+  if (rp) rp.onchange = e => { pick.rangeCol = e.target.value; ranks(); };
   hookBand(ranks);
 }
 

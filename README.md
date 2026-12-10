@@ -9,17 +9,17 @@ professional and AI games.
 | tab | what |
 |---|---|
 | Overview | the measures per rank band: Best Move %, Accuracy, Match %, Avg Point Loss, Game Difficulty (9d) %, ..., and the three models' average grade (MM2-C-000, LS2-C-00B, MC2-C-000) |
-| Ranks | the same per rank, 15k to 9d, pro, top pro and AI |
+| Ranks | the same per rank, 15k to 9d, pro, top pro and AI, and a chart of each rank's range of play: declared rank against each model |
 | Rank curves | the rank curves model (RC3-C-000): each measure's median per rank |
 | Models | how the grading models evolved, from the rank curves and the V4 network to the current three, all trained on the same games: each model's rating scale and mean error side by side on the same held-out games, where each rank sits inside each model, and every model's grades of the KPMC 2025 games |
 | Data | what each measure means and how the games were analysed |
 
 Filters: **ranked by** (the declared rank, or the rank each model grades the games: each model's own view of how the
-ranks play), server, era (pre-AI ≤ 2015, early AI 2016-18, current 2019+) and colour.
+ranks play), server, era (pre-AI ≤ 2015, early AI 2016-18, current 2019+) and colour. **Phases** adds the opening, middle and endgame rows.
 
 ## How the data was made
 
-- Games: the clean pool the models train on: Fox 15k-9d (featurecat/go-dataset), Fox and kifudepot professional
+- Games: the games the models train on, plus about 300 player-games (mostly top pro) no model has graded: Fox 15k-9d (featurecat/go-dataset), Fox and kifudepot professional
   games, CGOS AI games. Bots excluded; games under 100 moves and likely-AI players left out; players at most 2 ranks
   apart; 19x19 only. KGS and OGS games are only used to test the models and are not in the tables.
 - Analysis: KataGo b18c384nbt at 1,000 visits on every move, plus KataGo's human SL network under 17 rank profiles.
