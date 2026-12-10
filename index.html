@@ -182,7 +182,8 @@
   .muted { color: var(--muted); }
   svg text { font: 11px system-ui, sans-serif; fill: var(--ink); }   /* black chart text */
   svg .lbl { fill: var(--ink); }
-  .scroll { overflow-x: auto; }
+  .scroll { overflow-x: auto; overflow-y: hidden; }
+  table.mtable tr.newgame > th, table.mtable tr.newgame > td { border-top: 3px solid #000; }   /* KPMC: between games */
   /* Moves list: 10 rows visible, the rest scroll; the column labels stay in view (sticky header). */
   .movescroll { overflow: auto; border-bottom: 1px solid var(--grid); }
   .movescroll th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
@@ -1591,7 +1592,7 @@ function models() {
     `<div><div class="stitle">${t} <span class="mname">${n}</span>${k === "current" ? ` <span class="badge">current</span>` : ""}</div><div class="sdesc">${d}</div></div></div>`).join("");
   const K = M.kpmc_models, kcols = [["rc", `Rank curves<br><span class="mname">${K.rc}</span>`], ["nw", `V4 network<br><span class="mname">${K.nw}</span>`],
     ["mm", `<span class="mname">MM2-C-000</span>`], ["ls", `<span class="mname">LS2-C-00B</span>`], ["mc", `<span class="mname">MC2-C-000</span>`]];
-  const kp = M.kpmc.map(g => `<tr><th scope="row" class="l">Round ${g.round.slice(1)} · ${g.color === "B" ? "Black" : "White"} · ${esc(g.player || "")}</th>` +
+  const kp = M.kpmc.map((g, i) => `<tr class="${i && g.round !== M.kpmc[i - 1].round ? "newgame" : ""}"><th scope="row" class="l">Round ${g.round.slice(1)} · ${g.color === "B" ? "Black" : "White"} · ${esc(g.player || "")}</th>` +
     kcols.map(([k]) => `<td data-tip="${rankText(g[k])}">${g[k].toFixed(2)}</td>`).join("") +
     `<td class="mname">${g.position.toFixed(2)}</td><td>${g.zq.toFixed(1)}</td></tr>`).join("");
   // inside each model: its own value for each rank (V4's calibration, MC2's score, LS2's scale position) and the step
