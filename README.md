@@ -12,7 +12,7 @@ professional and AI games.
 | Overview | the measures per rank band: Best Move %, Accuracy, Match %, Avg Point Loss, Game Difficulty (9d) %, ..., and the three models' average grade (MM2-C-000, LS2-C-00B, MC2-C-000) |
 | Ranks | the same per rank, 15k to 9d, pro, top pro and AI, and a chart of each rank's range of play: declared rank against each model |
 | Rank curves | the rank curves model (RC3-C-000): each measure's median per rank |
-| Models | how the grading models evolved, from the rank curves and the V4 network to the current three, all trained on the same games: each model's rating scale and mean error side by side on the same held-out games, where each rank sits inside each model, and every model's grades of the KPMC 2025 games |
+| Models | how the grading models evolved, from the rank curves and the V4 network to the current three, all trained on the same games: each model's rating scale and mean error side by side on the same held-out games, the scale LS2-C-00B and MC2-C-000 learned, and every model's grades of the KPMC 2025 games |
 | Data | what each measure means and how the games were analysed |
 
 Filters: **ranked by** (the declared rank, or the rank each model grades the games: each model's own view of how the
