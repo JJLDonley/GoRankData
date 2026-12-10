@@ -137,6 +137,12 @@
   tr.first td { font-weight: 600; }
   tr.shade td { background: var(--band); }
   tr.thin td { color: var(--muted); }
+  /* the phase rows of a table, and their key: each in its phase's color */
+  .ph-opening { --ph: var(--c-opening); } .ph-middle { --ph: var(--c-middle); } .ph-end { --ph: var(--c-end); }
+  tr.ph-opening td, tr.ph-middle td, tr.ph-end td { background: color-mix(in srgb, var(--ph) 13%, transparent); }
+  tr.ph-opening td.phname, tr.ph-middle td.phname, tr.ph-end td.phname { box-shadow: inset 4px 0 0 var(--ph); }
+  .phkey { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; color: var(--ink-2); margin: 0 0 8px; }
+  .phkey span { background: color-mix(in srgb, var(--ph) 13%, transparent); box-shadow: inset 4px 0 0 var(--ph); padding: 3px 9px 3px 12px; }
   tr.click { cursor: pointer; }
   tr.click:hover td { background: #e8f0fb; }
   .legend-note { color: var(--muted); font-size: 12px; max-width: 1100px; margin-top: 8px; }
@@ -468,19 +474,20 @@ function fmt(col, v) {
 }
 
 // ---- tables ------------------------------------------------------------------------------------
+const PHASE_KEY = `<div class="phkey">Row color shows the phase of the game: <span class="ph-opening">Opening (moves 1–60)</span><span class="ph-middle">Middle (61–150)</span><span class="ph-end">Endgame (151+)</span></div>`;
 function groupedTable(groups, firstHeader, cols, opts = {}) {
   // groups: [{label, rows: {phase: row}, onclick?}]
   const phases = opts.phases || pick.phases ? PHASES : ["overall"], showPh = phases.length > 1;   // "Phases" off: Overall only
-  let h = `<div class="scroll"><table><tr><th class="l">${firstHeader}</th>${showPh ? `<th class="l">Phase</th>` : ""}` +
+  let h = (showPh ? PHASE_KEY : "") + `<div class="scroll"><table><tr><th class="l">${firstHeader}</th>${showPh ? `<th class="l">Phase</th>` : ""}` +
           cols.map(c => DEFS[c[0]] ? `<th class="q" data-tip="${esc(defText(c[0]))}">${head(c[1])}</th>` : `<th>${head(c[1])}</th>`).join("") + "</tr>";
   groups.forEach((g, gi) => {
     phases.forEach(ph => {
       const r = g.rows[ph];
       if (!r) return;
-      const cls = [gi % 2 === 0 ? "shade" : "", ph === "overall" ? "first" : "",
+      const cls = [showPh && ph !== "overall" ? `ph-${ph}` : "", gi % 2 === 0 ? "shade" : "", ph === "overall" ? "first" : "",
                    opts.muteThin !== false && thinRow(r) ? "thin" : "", g.click ? "click" : ""].join(" ");
       h += `<tr class="${cls}" ${g.click ? `data-go="${esc(g.click)}"` : ""}><td class="l">${ph === "overall" ? esc(g.label) + (g.sub ? `<div class="cellnote">${esc(g.sub)}</div>` : "") : ""}</td>` +
-           (showPh ? `<td class="l">${PHASE_NAMES[ph]}</td>` : "") + cols.map(c => `<td>${rankHtml(fmt(c[0], r[c[0]]))}</td>`).join("") + "</tr>";
+           (showPh ? `<td class="l phname">${PHASE_NAMES[ph]}</td>` : "") + cols.map(c => `<td>${rankHtml(fmt(c[0], r[c[0]]))}</td>`).join("") + "</tr>";
     });
   });
   return h + "</table></div>" + (groups.some(g => Object.values(g.rows).some(r => r.level !== "game" && thinRow(r)))
