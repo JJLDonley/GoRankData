@@ -547,32 +547,17 @@ const HOWTO = `<article class="method">
 <h2>Data</h2>
 
 <h3>Games</h3>
-${MTABLE([
-  ["Fox", "Fox Weiqi games (featurecat go-dataset), 15k–9d. Every rank on this site is a Fox rank."],
-  ["Pro", "Games of professionals on Fox, and professional records (kifudepot.net), as Pro and Top pro."],
-  ["AI", "CGOS games between engines."],
-  ["In the tables", `${sidesInTotals().toLocaleString()} player-games: each game counts once for each player. The models are trained on these games, except about 300 player-games (mostly top pro) that no model has graded.`],
-  ["Not in the tables", "KGS and OGS games (used only to test the models) and the KPMC 2025 tournament (graded on the Models tab). No model is trained on them."],
-])}
-
-<h3>Included games</h3>
-<ul>
-  <li>19×19, 100 moves or more, fully analysed.</li>
-  <li>Both players 15k–9d, professional or AI, at most 2 ranks apart.</li>
-  <li>No bots and no accounts flagged for AI use.</li>
-  <li>Likely AI use left out: a player with 20 or more moves after move 40, at least 90 % of them KataGo's first choice (professionals and AI games are exempt).</li>
-</ul>
+<p>Fox games, 15k–9d, plus professional games and AI games (CGOS). 19×19, 100 moves or more, players at most 2 ranks apart.</p>
 
 <h3>Reading the tables</h3>
 ${MTABLE([
   ["Rank bands", "K1 15k–13k, K2 12k–10k, K3 9k–7k, K4 6k–4k, K5 3k–1k, D1-3, D4-6, D7-9, Pro (with Top pro), AI."],
-  ["Ranked by", "Declared rank: the rank the player held. A model: the rank that model gives the player's game, rounded. Same measures, filed differently."],
-  ["Games Analyzed", "Games with at least one player in the row. A game whose players are in two rows counts in both."],
-  ["Phases", "Off: the whole game. On: also Opening (moves 1–60), Middle (61–150) and Endgame (151+)."],
-  ["Server, Era, Colour", "Show part of the games. Era: before AI (to 2015), early AI (2016–18), current (2019 on)."],
-  ["Grey rows", `Fewer than ${MIN_GAMES} games: read with care.`],
-  ["Declared rank vs the models", "The chart on the Ranks tab. Each bar runs from the average of the lowest quarter of a rank's games on that measure to the average of the highest quarter. Dot: the average of all of them."],
-  ["Rank curves", "Each measure's median at each declared rank: the first model, RC3-C-000. Ranked by does not change it."],
+  ["Ranked by", "The rank the player declared, or the rank a model gives the game."],
+  ["Phases", "Opening (moves 1–60), Middle (61–150), Endgame (151+)."],
+  ["Era", "Before AI (to 2015), early AI (2016–18), current (2019 on)."],
+  ["Grey rows", `Fewer than ${MIN_GAMES} games.`],
+  ["Declared rank vs the models", "Each bar runs from the average of the lowest quarter of a rank's games to the average of the highest quarter. Dot: the average."],
+  ["Rank curves", "Each measure's median at each declared rank."],
 ])}
 
 <h3>Analysis</h3>
@@ -621,7 +606,7 @@ ${MTABLE([
 ])}
 
 <h3>Rank models</h3>
-<p>Each grades the level played in one game, not the player. The tables show the average of those grades. A game a model trained on is graded by a copy that never saw it. The Models tab compares all five models, including the two earlier ones.</p>
+<p>Each grades the level played in one game, not the player. The tables show the average.</p>
 ${MTABLE([
   ["MM2-C-000 · rank-trained", "Reads every move (34 signals from KataGo and KataGo-Human) and the game's summary; trained on the declared ranks. The most accurate overall; best for 10k–1k and pros."],
   ["LS2-C-00B · learned scale", "The same inputs placed on a scale of play quality learned from comparisons, then read as a rank. Best for 15k–11k."],
@@ -643,7 +628,6 @@ ${MTABLE([
 <ul>
   <li>One game is a small sample: its grade can sit well above or below the player's rank.</li>
   <li>Declared ranks are approximate, and neighbouring ranks overlap heavily.</li>
-  <li>Rows ranked by a model show what that model calls each rank. They do not test whether it is right.</li>
   <li>Openings read high: memorised sequences match KataGo at any strength.</li>
   <li>Engine Likeness alone is not evidence of AI use.</li>
 </ul>

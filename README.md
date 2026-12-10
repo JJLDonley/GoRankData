@@ -19,9 +19,8 @@ ranks play), server, era (pre-AI ≤ 2015, early AI 2016-18, current 2019+) and 
 
 ## How the data was made
 
-- Games: the games the models train on, plus about 300 player-games (mostly top pro) no model has graded: Fox 15k-9d (featurecat/go-dataset), Fox and kifudepot professional
-  games, CGOS AI games. Bots excluded; games under 100 moves and likely-AI players left out; players at most 2 ranks
-  apart; 19x19 only. KGS and OGS games are only used to test the models and are not in the tables.
+- Games: Fox 15k-9d (featurecat/go-dataset), professional games (Fox, kifudepot) and CGOS AI games; 19x19, 100 moves
+  or more, players at most 2 ranks apart.
 - Analysis: KataGo b18c384nbt at 1,000 visits on every move, plus KataGo's human SL network under 17 rank profiles.
 - Ranked by a model: each side is filed under the model's grade of that game, rounded to a rank; a game the model
   trained on is graded by the model of the fold that held it out.
