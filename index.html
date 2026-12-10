@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GoRankData · Rank Estimate Training</title>
+<title>Go Ranks · Rank Estimate Training</title>
 <style>
   :root {
     --surface: #fcfcfb; --panel: #ffffff; --ink: #1f1f1e; --ink-2: #4a4a47; --muted: #6b6b68; --grid: #e4e4e1;
     --band: #f0f0ec; --accent: #2a78d6;
-    --c-overall: #2a78d6; --c-opening: #eb6834; --c-middle: #1baf7a; --c-end: #eda100;
+    --c-overall: #2a78d6; --c-opening: #1f9d55; --c-middle: #e3ab00; --c-end: #d63b3b;   /* phases: traffic lights */
+    --m-mm2: #2a78d6; --m-ls2: #8250c4; --m-mc2: #eb6834;
   }
   * { box-sizing: border-box; }
   /* One centred column: readable on wide monitors, never squashed on narrow ones (it scrolls instead). */
@@ -99,6 +100,9 @@
   .gtabs button { background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 10px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
   .gtabs button.on { border-bottom-color: var(--accent); font-weight: 600; }
   .probs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  th.q { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+  p.intro { max-width: 920px; margin: 4px 0 12px; line-height: 1.5; }
+  details.colhelp { max-width: 920px; margin: 8px 0 0; font-size: 13px; } details.colhelp summary { cursor: pointer; color: var(--accent); }
   .method { max-width: 920px; line-height: 1.55; color: var(--ink); }
   .method h2 { margin-top: 4px; } .method h3 { margin: 26px 0 8px; font-size: 16px; }
   .method .lead { font-size: 15px; }
@@ -228,10 +232,11 @@
 <body>
 <div class="wrap">
 <header>
-  <h1><span class="brand">GoRankData</span> · Rank Estimate Training</h1>
+  <h1><span class="brand">Go Ranks</span> · Rank Estimate Training</h1>
   <div class="sub" id="stamp"></div>
 </header>
 <nav>
+  <button data-tab="about">About</button>
   <button data-tab="overview" class="on">Overview</button>
   <button data-tab="ranks">Ranks</button>
   <button data-tab="games">Games</button>
@@ -308,17 +313,79 @@ const WRAP = { "Games Analyzed": "Games<br>Analyzed", "Moves Analyzed": "Moves<b
   "Avg Point Loss": "Avg Point<br>Loss", "Key Moment Top Move %": "Key Moment<br>Top Move %",
   "Game Difficulty (9d) %": "Game Difficulty<br>(9d) %", "Tough Spots (per game)": "Tough Spots<br>(per game)", "Key Move Found % (per game)": "Key Move Found %<br>(per game)",
   "Engine Likeness %": "Engine<br>Likeness %", "AI-like span (moves)": "AI-like span<br>(moves)" };
+for (const m of ["MM2-C-000", "LS2-C-00B", "MC2-C-000"]) WRAP[m] = `Estimated rank<br>${m}`;
 const head = t => WRAP[t] || esc(t);
+// What each column is (the header tips, "What the columns mean", the Data tab): one direct sentence, no commentary.
+const DEFS = {
+  games: "Number of games.", moves: "Number of moves.",
+  top1: "Percentage of moves that match KataGo's first choice, or a move of equal value.",
+  accuracy: "Average visits of the played move, as a percentage of the top move's visits.",
+  match_pct: "Percentage of moves that are among KataGo's main candidate moves.",
+  mean_loss: "Average points lost per move.",
+  critical_top1: "Percentage of first-choice moves in positions where players of that rank lose points on average.",
+  difficulty_9d: "Expected error rate of a 9d in the same positions.",
+  hard_positions: "Positions per game where a 9d errs at least half the time.",
+  hard_found_pct: "Percentage of Tough Spots played without an error.",
+  engine_like_pct: "Percentage of moves more likely to come from an engine than from a human of that rank.",
+  x_move_quality_raw: "Average rank level of the moves.",
+  x_score_swing: "Average change in the score lead per move.", x_lead_changes: "Number of lead changes per game.",
+  x_steadiness: "Standard deviation of points lost per move.", x_max_loss: "Most points lost on a single move.",
+  x_rank_mm2: "Average rank estimated by MM2-C-000.", x_rank_ls2: "Average rank estimated by LS2-C-00B.", x_rank_mc2: "Average rank estimated by MC2-C-000.",
+  same_area_pct: "Percentage of moves in the same area of the board as KataGo's first choice.",
+  direction_err_per100: "Percentage of moves that lose 0.5 points or more in a different area from KataGo's first choice.",
+  local_err_per100: "Percentage of moves that lose 0.5 points or more in the same area as KataGo's first choice.",
+  resolved_pct: "Percentage of moves in a settled area while KataGo's first choice is in an unsettled area.",
+  low_value_pct: "Percentage of moves that lose 1 point or more in a different area from KataGo's first choice.",
+  forced_error_pct: "Percentage of forced local replies that lose 2 points or more.",
+  forcing_induced_pct: "Percentage of forcing moves where the opponent's reply loses 2 points or more.",
+  same_shape_pct: "Percentage of moves that make the same shape as KataGo's first choice.",
+  bad_shape_pct: "Percentage of moves that make an empty triangle.",
+};
+["less than 0.5", "0.5–2", "2–5", "5–10", "10 or more"].forEach((t, i) => DEFS["x_pl_" + i] = `Moves per game that lose ${t} points.`);
+["less than 2 %", "2–5 %", "5–10 %", "10–20 %", "20 % or more"].forEach((t, i) => DEFS["x_wl_" + i] = `Moves per game that lose ${t} win rate.`);
+const defText = k => DEFS[k] || "";
+// The full description of each statistic ("What the columns mean" and the Data tab); DEFS is the short one (header tips)
+const DETAIL = {
+  games: "The number of games in the row. A game between two different ranks is counted under both.",
+  top1: "The percentage of moves that match KataGo's first choice. Many positions have several moves of equal value, so a move that loses almost nothing against the first choice also counts.",
+  accuracy: "KataGo divides its search among candidate moves and gives the stronger candidates more visits. Accuracy is the visits of the played move as a percentage of the most-visited move, averaged over the game. The top move scores 100 and a move outside the candidates scores 0, so a good second choice earns partial credit.",
+  match_pct: "The percentage of moves that received a substantial share of the top move's visits. Every serious candidate counts as a match, so a player is not marked down for choosing between good alternatives.",
+  mean_loss: "The score lead before a move minus the score lead after it, averaged over the player's moves. A move that loses nothing counts as zero. Very large losses are capped so that one blunder does not decide the average.",
+  critical_top1: "A key moment is a position where players of the same rank are expected to lose points, based on the moves KataGo-Human predicts for that rank. The value is the percentage of key moments where the player found KataGo's first choice.",
+  difficulty_9d: "The probability that a 9d makes an error, averaged over the positions the player faced. KataGo-Human predicts the 9d's moves, and an error is a move that lowers the win rate by a significant amount. This statistic measures the positions, not the player's moves.",
+  hard_positions: "The number of positions per game where a 9d is expected to make an error at least half the time.",
+  hard_found_pct: "The percentage of Tough Spots where the player's move did not lose a significant amount of win rate. The move does not need to be KataGo's first choice.",
+  engine_like_pct: "Each move has two probabilities: that an engine would play it, and that a human of the declared rank would play it. The value is the percentage of moves that fit the engine better. Opening moves and decided positions are excluded.",
+  x_move_quality_raw: "Each informative move is matched to the rank that plays most like it, up to KataGo itself. The value is the average over the game.",
+  x_score_swing: "The average size of the change in score lead from one move to the next, over both players' moves. Games with many mistakes have large swings.",
+  x_lead_changes: "The number of times the lead passed from one player to the other. The lead must clearly reverse, so small movements around an even score are not counted.",
+  x_steadiness: "The standard deviation of the player's point losses. Two players with the same Avg Point Loss differ here when one loses points evenly and the other loses them in a few large mistakes.",
+  x_max_loss: "The most points the player lost on a single move.",
+  same_area_pct: "The percentage of moves played in the same area as KataGo's first choice.",
+  direction_err_per100: "The percentage of moves that were played in a different area from KataGo's first choice and lost at least half a point. These are errors in choosing where to play.",
+  local_err_per100: "The percentage of moves that were played in the same area as KataGo's first choice and lost at least half a point. The player chose the right area but the wrong move.",
+  resolved_pct: "An area is settled when KataGo is nearly certain who owns it. The value is the percentage of moves played in a settled area while KataGo's first choice was in an unsettled one.",
+  low_value_pct: "The percentage of moves that were played in a different area from KataGo's first choice and lost at least one point. These are the more costly Direction Errors.",
+  forced_error_pct: "A forcing move has a local best reply, and playing elsewhere is costly. The value is the percentage of forcing moves that the player answered locally but with a loss of at least two points.",
+  forcing_induced_pct: "The percentage of the player's own forcing moves where the opponent's reply lost at least two points.",
+  same_shape_pct: "Each move is classified by the shape or pattern it makes, such as a 3-3 invasion. The value is the percentage of moves with the same classification as KataGo's first choice.",
+  bad_shape_pct: "The percentage of moves that form an empty triangle: three stones around a corner with the fourth point empty. The shape is inefficient because it has fewer liberties than three stones in a line.",
+};
+for (const m of ["mm2", "ls2", "mc2"]) DETAIL["x_rank_" + m] = "The rank the model estimates from each game, averaged over the row. Each game is estimated by a version of the model that was not trained on it.";
+const detailText = k => DETAIL[k] || DEFS[k] || "";
+const colHelp = cols => `<details class="colhelp"><summary>What the columns mean</summary>${MTABLE(cols.filter(c => DEFS[c[0]]).map(c => [esc(c[1]), detailText(c[0])]))}</details>`;
+const BAND_RANKS = { K1: "15k–13k", K2: "12k–10k", K3: "9k–7k", K4: "6k–4k", K5: "3k–1k", "D1-3": "1d–3d", "D4-6": "4d–6d", "D7-9": "7d–9d" };
+const bandLabel = b => BAND_RANKS[b] ? `${b} (${BAND_RANKS[b]})` : b;
 const MIN_MOVES = 50;
 const MIN_GAMES = 200;   // a band or rank row with fewer games is greyed: too few to read much into
 const thinRow = r => r.moves < MIN_MOVES || (r.level !== "game" && r.games !== undefined && r.games < MIN_GAMES);
 const CHARTS = [   // [column, title, unit, transform]
-  ["top1", "Best Move %", "% of moves", v => 100 * v],
-  ["mean_loss", "Avg Point Loss", "points per move", v => v],
-  ["critical_top1", "Key Moment Top Move %", "% of key moments", v => 100 * v],
-  ["difficulty_9d", "Game Difficulty (9d) %", "a 9d's error rate, %", v => v],
-  ["hard_found_pct", "Key Move Found % (per game)", "average per-game % of Tough Spots (from 5 Tough Spots on)", v => v],
-  ["engine_like_pct", "Engine Likeness %", "% of moves (move 41 on, not decided)", v => v],
+  ["top1", "Best Move %", "% of moves matching KataGo's first choice", v => 100 * v],
+  ["mean_loss", "Avg Point Loss", "points lost per move", v => v],
+  ["critical_top1", "Key Moment Top Move %", "% first choice, where that rank loses points", v => 100 * v],
+  ["difficulty_9d", "Game Difficulty (9d) %", "expected error rate of a 9d, %", v => v],
+  ["hard_found_pct", "Key Move Found % (per game)", "% of Tough Spots without an error", v => v],
+  ["engine_like_pct", "Engine Likeness %", "% of moves more likely from an engine", v => v],
 ];
 
 const data = window.GR_SUMMARY || { rows: [] };
@@ -365,10 +432,11 @@ function sidesInTotals() {
   return data.rows.filter(r => r.level === "rank" && r.era === "all" && r.server === "all" && r.color === "all" && r.phase === "overall")
     .reduce((s, r) => s + (r.player_games || 0), 0);
 }
+const gamesAbout = () => (Math.round(sidesInTotals() / 2000) * 1000).toLocaleString();   // two players a game
 function updateStamp() {
   const parts = data.game_parts || 0;
   if (PUBLIC) {
-    document.getElementById("stamp").textContent = `Generated ${data.generated || "?"} · ${sidesInTotals().toLocaleString()} player-games in the totals`;
+    document.getElementById("stamp").textContent = `Updated ${(data.generated || "?").split(" ")[0]} · about ${gamesAbout()} games`;
     return;
   }
   document.getElementById("stamp").textContent = `Generated ${data.generated || "?"} · ${new Set(rows.filter(r => r.level === "game").map(r => r.id)).size} games · ` +
@@ -403,7 +471,7 @@ function groupedTable(groups, firstHeader, cols, opts = {}) {
   // groups: [{label, rows: {phase: row}, onclick?}]
   const phases = opts.phases || pick.phases ? PHASES : ["overall"], showPh = phases.length > 1;   // "Phases" off: Overall only
   let h = `<div class="scroll"><table><tr><th class="l">${firstHeader}</th>${showPh ? `<th class="l">Phase</th>` : ""}` +
-          cols.map(c => `<th>${head(c[1])}</th>`).join("") + "</tr>";
+          cols.map(c => DEFS[c[0]] ? `<th class="q" data-tip="${esc(defText(c[0]))}">${head(c[1])}</th>` : `<th>${head(c[1])}</th>`).join("") + "</tr>";
   groups.forEach((g, gi) => {
     phases.forEach(ph => {
       const r = g.rows[ph];
@@ -415,7 +483,7 @@ function groupedTable(groups, firstHeader, cols, opts = {}) {
     });
   });
   return h + "</table></div>" + (groups.some(g => Object.values(g.rows).some(r => r.level !== "game" && thinRow(r)))
-    ? `<p class="note">Grey rows: fewer than ${MIN_GAMES} games.</p>` : "");
+    ? `<p class="note">Grey rows: fewer than ${MIN_GAMES} games.</p>` : "") + colHelp(cols);
 }
 
 function levelGroups(level, key, order) {
@@ -423,7 +491,7 @@ function levelGroups(level, key, order) {
   order.forEach(k => {
     const byPhase = {};
     rows.filter(r => r.level === level && r[key] === k).forEach(r => byPhase[r.phase] = r);
-    if (Object.keys(byPhase).length) out.push({ label: k, rows: byPhase });
+    if (Object.keys(byPhase).length) out.push({ label: level === "band" ? bandLabel(k) : k, rows: byPhase });
   });
   return out;
 }
@@ -469,8 +537,8 @@ function lineChart(title, unit, xs, series, opts = {}) {
 
 // Declared rank vs the models: per rank, the games filed by their declared rank and by each model's grade (data/summary_range.js:
 // each measure's average and the averages of the rank's lowest and highest quarter of games on it)
-const COMPARE = [["declared", "Declared rank", "--ink"], ["mm2", "MM2-C-000", "--c-overall"], ["ls2", "LS2-C-00B", "--c-middle"],
-                 ["mc2", "MC2-C-000", "--c-opening"]];
+const COMPARE = [["declared", "Declared rank", "--ink"], ["mm2", "MM2-C-000", "--m-mm2"], ["ls2", "LS2-C-00B", "--m-ls2"],
+                 ["mc2", "MC2-C-000", "--m-mc2"]];
 // A range chart: per rank, one bar per series from the low end to the high end, a dot at the average
 function rangeChart(title, unit, xs, series) {
   const W = 1200, H = 420, L = 44, R = 10, T = 14, B = 36;
@@ -516,9 +584,7 @@ function compareCharts() {
                  tip: `${rk} · ${name}: average ${fmt(col, e[0])}, lowest quarter ${fmt(col, e[1])}, highest quarter ${fmt(col, e[2])} (${n} player-games)` };
       }),
     })))).join("");
-    return `<h2>Declared rank vs the models</h2><p class="note">All games, both colours, Overall, 15k to top pro. For each rank and each
-      view (the declared rank, or the rank a model grades the game), a bar from the average of the rank's lowest quarter of games on that measure to the
-      average of its highest quarter; the dot is the rank's average. Faint bars: fewer than ${MIN_GAMES} player-games.</p>` + sel + keys + cards;
+    return `<h2>Declared rank vs the models</h2><p class="intro">The range of play within each rank. Black groups games by the player's declared rank, and each color groups the same games by one model's estimated rank. A bar runs from the average of the lowest 25 % of games to the average of the highest 25 %, and the dot marks the average of all games.</p>` + sel + keys + cards;
   }
   return "";
 }
@@ -553,7 +619,7 @@ const HOWTO = `<article class="method">
 <h3>Reading the tables</h3>
 ${MTABLE([
   ["Rank bands", "K1 15k–13k, K2 12k–10k, K3 9k–7k, K4 6k–4k, K5 3k–1k, D1-3, D4-6, D7-9, Pro (with Top pro), AI."],
-  ["Ranked by", "The rank the player declared, or the rank a model gives the game."],
+  ["Ranked by", "Declared rank, or the rank estimated by a model."],
   ["Phases", "Opening (moves 1–60), Middle (61–150), Endgame (151+)."],
   ["Era", "Before AI (to 2015), early AI (2016–18), current (2019 on)."],
   ["Grey rows", `Fewer than ${MIN_GAMES} games.`],
@@ -563,59 +629,24 @@ ${MTABLE([
 
 <h3>Analysis</h3>
 ${MTABLE([
-  ["KataGo", "b18c384nbt, 1,000 visits on every position: the best move, the other candidates, score and ownership."],
-  ["KataGo-Human", "KataGo's human network at 17 rank profiles (20k–9d): how likely a player of each rank is to play each move."],
-  ["Point Loss", "Score lead before the move minus after it, for the player who moved. Below 0 counts as 0; at most 30 per move."],
+  ["KataGo", "The Go engine used to analyze every move (b18c384nbt, 1,000 visits)."],
+  ["KataGo-Human", "KataGo's network trained on human games. It predicts the moves of each rank."],
+  ["Point Loss", "The drop in expected score after a move."],
 ])}
 
 <h3>Main measures</h3>
-${MTABLE([
-  ["Best Move %", "Moves that were KataGo's first choice, or lost at most 0.1 points."],
-  ["Accuracy", "The move's visits as a % of the most-visited move's (100 for the best, 0 if KataGo did not consider it), averaged."],
-  ["Match %", "Moves with at least 20 % of the most-visited move's visits."],
-  ["Avg Point Loss", "Average Point Loss per move."],
-  ["Key Moment Top Move %", "KataGo's first choice played, in positions where players of the declared rank lose 0.5+ points on average."],
-  ["Game Difficulty (9d) %", "How often a 9d would lose 2.5 %+ win rate in the player's positions."],
-  ["Tough Spots", "Positions where a 9d loses 2.5 %+ win rate at least half the time, per game."],
-  ["Key Move Found %", "Tough Spots where the player lost less than 2.5 % win rate."],
-  ["Engine Likeness %", "Moves (41 on, lead within 30 points) that look more like an engine's than a human's of that rank. A hint, not proof."],
-])}
+${MTABLE(["top1", "accuracy", "match_pct", "mean_loss", "critical_top1", "difficulty_9d", "hard_positions", "hard_found_pct", "engine_like_pct"].map(k => [esc(Object.fromEntries(COLUMNS.concat(POS_COLUMNS))[k]), detailText(k)]))}
 
 <h3>More columns</h3>
-<p>Under Columns.</p>
-${MTABLE([
-  ["Move Quality", "The rank profile, or KataGo, the player's moves are closest to."],
-  ["Score Swing", "Average change of the lead per move, both players."],
-  ["Lead Changes", "Times the lead passed from one player to the other."],
-  ["Steadiness", "Spread (standard deviation) of the player's point losses: lower is steadier."],
-  ["Biggest Loss", "The player's largest single point loss."],
-  ["Loss classes", "Moves per game by points lost (under 0.5 to 10+) or win rate lost (under 2 % to 20 %+)."],
-])}
+<p>Shown with the Columns button.</p>
+${MTABLE(["x_move_quality_raw", "x_score_swing", "x_lead_changes", "x_steadiness", "x_max_loss"].map(k => [Object.fromEntries(COLUMNS)[k], detailText(k)]).concat([["Loss classes", "Moves per game by points lost or win rate lost."]]))}
 
 <h3>Positional play</h3>
-<p>The board is split into 9 areas: four corners, four sides and the centre.</p>
-${MTABLE([
-  ["Same Area %", "Moves in the same area as KataGo's best move."],
-  ["Direction Errors %", "Moves losing 0.5+ points in a different area from the best move."],
-  ["Local Errors %", "Moves losing 0.5+ points in the same area as the best move."],
-  ["Resolved-Area Play %", "Moves where the territory is already settled, while the best move is not."],
-  ["Lower-Value Area %", "Moves in a different area losing 1+ points."],
-  ["Forced Error %", "When forced to answer nearby (anything elsewhere loses 3+ points): nearby answers that lose 2+ points."],
-  ["Forcing Success %", "The player's forcing moves after which the opponent's reply loses 2+ points."],
-  ["Same Shape %", "Moves making the same kind of shape as the best move."],
-  ["Empty Triangle %", "Moves making an empty triangle."],
-])}
+${MTABLE(POS_COLUMNS.map(c => c[0]).map(k => [esc(Object.fromEntries(COLUMNS.concat(POS_COLUMNS))[k]), detailText(k)]))}
 
-<h3>Rank models</h3>
-<p>Each grades the level played in one game, not the player. The tables show the average.</p>
-${MTABLE([
-  ["MM2-C-000 · rank-trained", "Reads every move (34 signals from KataGo and KataGo-Human) and the game's summary; trained on the declared ranks. The most accurate overall; best for 10k–1k and pros."],
-  ["LS2-C-00B · learned scale", "The same inputs placed on a scale of play quality learned from comparisons, then read as a rank. Best for 15k–11k."],
-  ["MC2-C-000 · comparison-trained", "The same network, trained on which of two players played better, then read as a rank. Best for 1d–9d, top pros and AI."],
-  ["Scale", "-14 = 15k, 0 = 1k, 1 = 1d, 9 = 9d, 10 = Pro, 11 = Top pro, 12 = AI."],
-  ["Accuracy", (() => { const M = window.GR_MODELS; if (!M) return "See the Models tab.";
-    return "Average distance from the declared rank on games the model had not seen: " + ["MM2-C-000", "LS2-C-00B", "MC2-C-000"].map(m => `${m} ${M.error[m][0].toFixed(2)} ranks`).join(", ") + "."; })()],
-])}
+<h3>Estimated rank</h3>
+<p>The rank a model gives a player for one game. 10 is Pro, 11 Top pro, 12 AI. See the <a href="#models">Models</a> tab.</p>
+
 ${PUBLIC ? "" : `
 <h3>Game page</h3>
 ${MTABLE([
@@ -627,13 +658,45 @@ ${MTABLE([
 
 <h3>Limits</h3>
 <ul>
-  <li>One game is a small sample: its grade can sit well above or below the player's rank.</li>
-  <li>Declared ranks are approximate, and neighbouring ranks overlap heavily.</li>
-  <li>Openings read high: memorised sequences match KataGo at any strength.</li>
-  <li>Engine Likeness alone is not evidence of AI use.</li>
+  <li>One game is a small sample.</li>
+  <li>Declared ranks are approximate.</li>
 </ul>
 </article>`;
 
+
+// ---- the About tab ------------------------------------------------------------------------------------
+function about() {
+  main.innerHTML = `<article class="method">
+<h2>About</h2>
+<p class="lead">Go Ranks is a project about building models to estimate ranks. Each model analyzes a single game and estimates the rank of both players.</p>
+
+<h3>How it works</h3>
+<ol>
+  <li><b>Analysis.</b> KataGo evaluates every position in a game. It identifies the best moves and measures how many points each played move lost. A second network, KataGo-Human, predicts how players of each rank would play the same position.</li>
+  <li><b>Statistics.</b> The analysis is summarized for each player, including agreement with KataGo, points lost, the difficulty of the positions, and errors of direction and shape. Comparing about ${gamesAbout()} games shows how these change from 15k to 9d, professionals and AI.</li>
+  <li><b>Estimation.</b> The models are trained on games where the ranks are known. They are then tested on games they were not trained on, and the difference between the estimated and declared rank gives their accuracy.</li>
+</ol>
+
+<h3>Pages</h3>
+${MTABLE([
+  [`<a href="#overview">Overview</a>`, "Statistics by rank band."],
+  [`<a href="#ranks">Ranks</a>`, "Statistics by rank."],
+  [`<a href="#curves">Rank curves</a>`, "Graphs of each statistic by rank."],
+  [`<a href="#models">Models</a>`, "The models and their accuracy."],
+  [`<a href="#method">Data</a>`, "Definitions."],
+])}
+
+<h3>Terms</h3>
+${MTABLE([
+  ["Rank", "Kyu ranks (k) run from 15k up to 1k, followed by dan ranks (d) from 1d up to 9d. Pro, Top pro and AI are above 9d."],
+  ["Declared rank", "The player's rank on Fox when the game was played."],
+  ["Estimated rank", "The rank a model gives a player for one game."],
+  ["Model", "A program that learns the relationship between how a game was played and the players' ranks."],
+  ["Network", "A neural network: a type of model that learns patterns directly from examples."],
+  ["Points lost", "The difference between the expected score before a move and after it, as judged by KataGo."],
+])}
+</article>`;
+}
 
 // ---- views -----------------------------------------------------------------------------------------
 
@@ -650,7 +713,7 @@ function eraOptions() {   // Server and Era: a KGS rank and an OGS rank are diff
 }
 function bandSelect(order, onchange) {
   return `<div class="filters">Rank band <select id="bandpick"><option value="">All</option>` +
-    order.map(b => `<option ${b === pick.band ? "selected" : ""}>${b}</option>`).join("") + `</select> ${eraOptions()} <label class="chk"><input type="checkbox" id="phasepick" ${pick.phases ? "checked" : ""}> Phases</label> ${columnsButton()}</div>`;
+    order.map(b => `<option value="${b}" ${b === pick.band ? "selected" : ""}>${bandLabel(b)}</option>`).join("") + `</select> ${eraOptions()} <label class="chk"><input type="checkbox" id="phasepick" ${pick.phases ? "checked" : ""}> Phases</label> ${columnsButton()}</div>`;
 }
 function hookEra(redraw) {
   const el = document.getElementById("erapick");
@@ -684,9 +747,9 @@ function hookBand(redraw) {
 function overview() {
   const order = BANDS.filter(b => rows.some(r => r.level === "band" && r.band === b));
   const shown = pick.band ? [pick.band] : order;
-  main.innerHTML = `<h2>Rank bands${eraTitle()}</h2>` + bandSelect(order) + groupedTable(levelGroups("band", "band", shown), "Rank Band", visibleCols()) +
-    `<h2>Positional play${eraTitle()}</h2>` + groupedTable(levelGroups("band", "band", shown), "Rank Band", POS_COLUMNS) +
-    `<h2>By rank band</h2>` +
+  main.innerHTML = `<h2>Rank bands${eraTitle()}</h2><p class="intro">Each row combines every game by players in that rank band. KataGo analyzes each move, and the statistics are averaged over the band. Estimated rank is the average rank each model gave those games.</p>` + bandSelect(order) + groupedTable(levelGroups("band", "band", shown), "Rank Band", visibleCols()) +
+    `<h2>Positional play${eraTitle()}</h2><p class="intro">The board is divided into nine areas: four corners, four sides and the center. Each move is compared with KataGo's first choice by its area, the points it lost, and the shape it makes.</p>` + groupedTable(levelGroups("band", "band", shown), "Rank Band", POS_COLUMNS) +
+    `<h2>By rank band</h2><p class="intro">Statistics for the whole game, the opening (moves 1–60), the middle game (61–150) and the endgame (151 on).</p>` +
     phaseCharts("band", "band", order);
   hookBand(overview);
 }
@@ -695,7 +758,7 @@ function ranks() {
   const bandsHere = BANDS.filter(b => rows.some(r => r.level === "rank" && r.band === b));
   const all = [...new Set(rows.filter(r => r.level === "rank").map(r => r.rank))].sort((a, b) => rankValue(a) - rankValue(b));
   const order = pick.band ? all.filter(rk => rows.some(r => r.level === "rank" && r.rank === rk && r.band === pick.band)) : all;
-  main.innerHTML = `<h2>Ranks${pick.band ? " in " + pick.band : ""}${eraTitle()}</h2>` + bandSelect(bandsHere) +
+  main.innerHTML = `<h2>Ranks${pick.band ? " in " + pick.band : ""}${eraTitle()}</h2><p class="intro">Each row combines every game at one rank. Ranked by changes how the games are assigned to rows: by the player's declared rank, or by the rank a model estimated.</p>` + bandSelect(bandsHere) +
     groupedTable(levelGroups("rank", "rank", order), "Rank", visibleCols()) +
     (pick.band ? "" : compareCharts()) +
     `<h2>By individual rank${pick.band ? " in " + pick.band : ""}</h2>` + phaseCharts("rank", "rank", order);
@@ -1091,7 +1154,7 @@ function spansOf(list, color) {
 // Performance Rank), then the curves shown for reference only. Colours: the site's categorical pair (KGS blue, OGS
 // orange) plus both servers in dark grey, dashed; all text black.
 // one line per phase, in the site's phase colours; both servers together
-const CURVE_SERIES = [["overall", "Overall", "#2a78d6", ""], ["opening", "Opening", "#eb6834", ""], ["middle", "Middle", "#1baf7a", ""], ["end", "Endgame", "#eda100", ""]];
+const CURVE_SERIES = [["overall", "Overall", COLOR.overall, ""], ["opening", "Opening", COLOR.opening, ""], ["middle", "Middle", COLOR.middle, ""], ["end", "Endgame", COLOR.end, ""]];
 const CURVE_FMT = {
   accuracy: v => v.toFixed(0), match_pct: v => v.toFixed(0) + " %", top1: v => Math.round(100 * v) + " %",
   mean_loss: v => v.toFixed(2), critical_top1: v => Math.round(100 * v) + " %", hard_found_pct: v => v.toFixed(0) + " %",
@@ -1143,14 +1206,12 @@ function rankCurves() {
   const model = window.GR_RANK_GRAPH;
   if (!model) { main.innerHTML = "<p>No rank curves in this data.</p>"; return; }
   const card = m => `<div class="card curvecard"><h3>${esc(m.label)}</h3>
-    <div class="unit">${m.sign > 0 ? "higher = stronger" : "lower = stronger"}${CURVE_TIP[m.key] ? " · " + esc(CURVE_TIP[m.key]) : ""}</div>${curveChart(m, model)}</div>`;
+    <div class="unit">${esc(DEFS[m.key] || DEFS["x_" + m.key] || DEFS["x_" + m.key + "_raw"] || "")}</div>${curveChart(m, model)}</div>`;
   const legend = `<div class="curvelegend">${CURVE_SERIES.map(([, n, c, d]) => `<span><svg width="26" height="10"><line x1="0" x2="26" y1="5" y2="5" stroke="${c}" stroke-width="2.5" ${d ? `stroke-dasharray="${d}"` : ""}/></svg> ${n}</span>`).join("")}
-    <span><svg width="12" height="12"><path d="M6 0 L12 6 L6 12 L0 6 Z" fill="#111"/></svg> KataGo's own play (AI, 12)</span></div>`;
+    <span><svg width="12" height="12"><path d="M6 0 L12 6 L6 12 L0 6 Z" fill="#111"/></svg> KataGo itself</span></div>`;
   // (both servers together)
-  const help = helpButton("Rank curves", `<p>The rank curves model (RC3-C-000): for each Fox rank, the median of its games on one measure. Dotted: on to AI.</p>
-    <p>Colours: whole game, opening, middle, endgame.</p>
-    <p>A game is read off the weighted curves; the reference curves do not count.</p>`);
-  main.innerHTML = `<h2>Rank curves ${help}</h2><p class="sub">RC3-C-000 (trained on the clean pool: Fox, pro and CGOS games) · ${esc(model.created)} · ${model.trained_on_games.toLocaleString()} games</p>${legend}
+  const help = helpButton("Rank curves", `<p>Median of each statistic at each declared rank, for the whole game and each phase.</p>`);
+  main.innerHTML = `<h2>Rank curves ${help}</h2><p class="intro">The median of each statistic at every declared rank, for the whole game and each phase. The RC3-C-000 model estimates a rank by comparing a game's statistics with these curves.</p>${legend}
     <div class="curvegrid">${model.measures.filter(m => m.grade !== false).concat(model.measures.filter(m => m.grade === false)).map(card).join("")}</div>`;
 }
 
@@ -1357,9 +1418,9 @@ function problemMoves(d) {
 }
 
 // V3: the level this player played at in this game; ± = how much the measures disagree.
-function rankText(v) {   // 10 and 11 are the pro levels, shown as the number; 12 is AI
+function rankText(v) {   // 10 is pro, 11 top pro, 12 AI
   v = Math.round(v * 10) / 10;   // as shown: 9.97 reads 10.0, the pro level, not "10.0d"
-  if (v >= 10) return v >= 12 ? "AI" : v.toFixed(1);
+  if (v >= 10) return v >= 12 ? "AI" : v.toFixed(1) + (v >= 11.5 ? " AI" : v >= 10.5 ? " top pro" : " pro");
   return v >= 1 ? `${v.toFixed(1)}d` : v <= 0 ? `${(1 - v).toFixed(1)}k` : v >= 0.5 ? "1d" : "1k"; }
 function perfText(r) {
   return r && r.performance != null ? ` · V3 ${rankText(r.performance)} ± ${r.performance_sd.toFixed(1)}` : "";
@@ -1569,11 +1630,11 @@ function step(k) { if (!cur.game || !cur.game.board) return; cur.move = Math.max
 // ---- Models: how the grading models evolved, their rating scales side by side, and the KPMC 2025 games ----------
 const RANK_NAME = r => r >= 12 ? "AI" : r === 11 ? "Top pro" : r === 10 ? "Pro" : r >= 1 ? `${r}d` : `${1 - r}k`;
 const MODEL_STAGES = [
-  ["RC3-C-000", "Rank curves", "Each measure (Best Move %, Avg Point Loss, ...) has a curve: its median at every Fox rank. A game is placed where its measures sit on the curves, averaged. Simple and monotone: a better-played game never grades lower. It cannot grade AI games: no curve reaches past top pro.", "earlier"],
-  ["NW1-C-020", "V4 network", "A small neural network over the same per-game measures, trained on the declared ranks. It learns how the measures combine instead of averaging them; its reading is then matched to the level averages (the rank whose games it rates the same on average).", "earlier"],
-  ["MM2-C-000", "Rank-trained, every move", "One network that reads every move (34 signals from KataGo and the 17 KataGo-Human rank profiles) and the game's summary, trained on the declared ranks. The most accurate grade overall.", "current"],
-  ["LS2-C-00B", "Learned scale", "The same inputs placed on a scale of play quality the model learns from comparisons; a second stage, fitted on the frozen scale, reads the position as a rank. Best for 15k-11k.", "current"],
-  ["MC2-C-000", "Comparison-trained", "The same network trained only on which of two sides played better (the higher declared rank), then read as a rank. Best for 1d and up, top pros and AI.", "current"],
+  ["RC3-C-000", "Rank curves", "A statistical model. For each statistic it finds the rank whose median matches the game, then combines those ranks into one estimate. It covers 15k to Top pro; AI play is beyond its range.", "earlier"],
+  ["NW1-C-020", "V4 network", "A neural network that takes a game's statistics and outputs a rank. It learns how the statistics interact, where the rank curves read each one separately. Its output is calibrated so that average estimates match the declared ranks.", "earlier"],
+  ["MM2-C-000", "Rank-trained, every move", "A neural network that reads every move of the game as well as its statistics. It is trained directly to predict the declared rank. It has the lowest error overall.", "current"],
+  ["LS2-C-00B", "Learned scale", "A neural network trained in two stages. The first learns a continuous scale of playing strength, and the second converts a position on that scale to a rank. It has the lowest error from 15k to 11k.", "current"],
+  ["MC2-C-000", "Comparison-trained", "A neural network trained on pairs of players to predict which one is ranked higher. It learns a strength score for each player, which is then converted to a rank. Each player is estimated separately. It has the lowest error from 1d to 9d.", "current"],
 ];
 function models() {
   const M = window.GR_MODELS;
@@ -1581,11 +1642,11 @@ function models() {
   const names = MODEL_STAGES.map(s => s[0]);
   const shade = d => { const a = Math.min(1, Math.abs(d) / 3) * 0.45; return d < 0 ? `rgba(42,120,214,${a})` : `rgba(235,104,52,${a})`; };
   const cell = (g, r) => g == null ? `<td class="na">–</td>` :
-    `<td style="background:${shade(g - r)}" data-tip="${RANK_NAME(r)} games: median grade ${rankText(g)} (${(g - r >= 0 ? "+" : "") + (g - r).toFixed(2)} ranks)">${g.toFixed(2)}</td>`;
+    `<td style="background:${shade(g - r)}" data-tip="${RANK_NAME(r)} games: median grade ${rankText(g)} (${(g - r >= 0 ? "+" : "") + (g - r).toFixed(2)} ranks)">${rankText(g)}</td>`;
   const head = `<tr><th class="l">Declared rank</th>${MODEL_STAGES.map(s => `<th>${s[1]}<br><span class="mname">${s[0]}</span></th>`).join("")}</tr>`;
-  const scale = M.scale.map(([r, ...g]) => `<tr><th scope="row" class="l">${RANK_NAME(r)} <span class="mname">(${r})</span></th>${g.map(x => cell(x, r)).join("")}</tr>`).join("");
-  const err = M.error.groups.map((grp, i) => `<tr class="${i ? "" : "errall"}"><th scope="row" class="l">${grp === "all" ? "All sides (not AI)" : grp === "pro" ? "Pro, top pro" : grp}` +
-    ` <span class="mname">${M.error.sides[i].toLocaleString()}</span></th>` + names.map(n => {
+  const scale = M.scale.map(([r, ...g]) => `<tr><th scope="row" class="l">${RANK_NAME(r)}</th>${g.map(x => cell(x, r)).join("")}</tr>`).join("");
+  const err = M.error.groups.map((grp, i) => `<tr class="${i ? "" : "errall"}"><th scope="row" class="l">${grp === "all" ? "All (not AI)" : grp === "pro" ? "Pro, top pro" : grp}` +
+    ` <span class="mname">${M.error.sides[i].toLocaleString()} games</span></th>` + names.map(n => {
       const v = M.error[n][i], best = Math.min(...names.map(m => M.error[m][i]).filter(x => x != null));
       return v == null ? `<td class="na">–</td>` : `<td class="${v === best ? "best" : ""}">${v.toFixed(2)}</td>`; }).join("") + `</tr>`).join("");
   const stages = MODEL_STAGES.map(([n, t, d, k], i) => `<div class="stage ${k}"><div class="snum">${i < 2 ? i + 1 : 3}</div>` +
@@ -1593,8 +1654,8 @@ function models() {
   const K = M.kpmc_models, kcols = [["rc", `Rank curves<br><span class="mname">${K.rc}</span>`], ["nw", `V4 network<br><span class="mname">${K.nw}</span>`],
     ["mm", `<span class="mname">MM2-C-000</span>`], ["ls", `<span class="mname">LS2-C-00B</span>`], ["mc", `<span class="mname">MC2-C-000</span>`]];
   const kp = M.kpmc.map((g, i) => `<tr class="${i && g.round !== M.kpmc[i - 1].round ? "newgame" : ""}"><th scope="row" class="l">Round ${g.round.slice(1)} · ${g.color === "B" ? "Black" : "White"} · ${esc(g.player || "")}</th>` +
-    kcols.map(([k]) => `<td data-tip="${rankText(g[k])}">${g[k].toFixed(2)}</td>`).join("") +
-    `<td class="mname">${g.position.toFixed(2)}</td><td>${g.zq.toFixed(1)}</td></tr>`).join("");
+    kcols.map(([k]) => `<td>${rankText(g[k])}</td>`).join("") +
+    `<td>${g.zq.toFixed(1)}</td></tr>`).join("");
   // inside each model: its own value for each rank (V4's calibration, MC2's score, LS2's scale position) and the step
   // from the rank below, as a bar scaled to that model's average step: long bars are ranks the model sees far apart
   const IN = M.internal || [], icol = [["V4 network reading", "NW1-C-020"], ["Comparison score", "MC2-C-000"], ["Scale position", "LS2-C-00B"]];
@@ -1603,20 +1664,20 @@ function models() {
     const v = row[c + 1], step = i ? v - IN[i - 1][c + 1] : null, w = step == null ? 0 : Math.max(0, Math.min(120, 30 * step / avgStep(c)));
     return `<td>${v.toFixed(2)}</td><td class="l stepcell">${step == null ? "" : `<span class="stepbox"><span class="stepbar" style="width:${w.toFixed(0)}px"></span></span> <span class="mname">+${step.toFixed(2)}</span>`}</td>`; }).join("") + `</tr>`).join("");
   const insideCard = IN.length ? `<div class="card"><h3>Inside each model</h3>
-  <p class="sub">The current networks keep no table of how each rank plays; what they keep is where each rank sits on their own scale. V4's reading of each declared rank (its calibration), MC2's average score of each declared rank (its score-to-rank table) and the position of each rank on LS2's learned scale (read off its trained conversion). Bars: the step up from the rank below, against that model's average step (the short mark): long bars are ranks the model sees far apart. The rank curves' own table is the <a href="#curves">Rank curves</a> tab.</p>
+  <p class="sub">Each model places a game on an internal scale before converting it to a rank. The table gives the value of each rank on that scale. The scales use different units and cannot be compared with each other. The bar shows the increase from the rank below, and the vertical line marks the model's average increase. A longer bar means the model separates those two ranks more clearly.</p>
   <div class="scroll"><table class="mtable"><tr><th class="l">Rank</th>${icol.map(([t, n]) => `<th colspan="2" class="l">${t}<br><span class="mname">${n}</span></th>`).join("")}</tr>${inside}</table></div></div>` : "";
-  const help = helpButton("Models", `<p>Each column is one model. A cell is the median grade the model gives the games of one declared rank, on the Fox scale (-14 = 15k, 0 = 1k, 1 = 1d, 9 = 9d, 10 = pro, 11 = top pro, 12 = AI). A perfect scale reads the declared rank back: orange cells grade the rank higher than declared, blue cells lower.</p><p>Every grade is held-out: the model never trained on that game (5-fold cross-validation, folds by game).</p><p>Mean error: the average distance between the grade and the declared rank, on the same ${M.common_sides.toLocaleString()} sides for every model (AI games apart: the rank curves cannot grade them, so the AI row compares the other four on 1,820 sides). Every model was trained on the same clean pool: Fox 15k-9d, professional and CGOS AI games, short games and likely-AI sides removed.</p>`);
+  const help = helpButton("Models", `<p>All models use the same games. Each game is tested by a model that was not trained on it.</p>`);
   main.innerHTML = `<h2>Models ${help}</h2>
-  <p class="sub">How GoRanks grades a game, from the first model to the current three. Every grade is a rank on the Fox scale.</p>
-  <div class="card"><h3>From curves to networks</h3><div class="stages">${stages}</div></div>
-  <div class="card"><h3>The rating scales</h3>
-  <p class="sub">The median grade of each declared rank's games, and below, the mean error. Every model trained on the same games and graded on the same ${M.common_sides.toLocaleString()} held-out sides (AI: 1,820 more); lower error is better (best in bold).</p>
-  <div class="scroll"><table class="mtable">${head}${scale}<tr class="sep"><th class="l" colspan="${names.length + 1}">Mean error (ranks), by declared rank</th></tr>${err}</table></div>
-  <p class="mapkey">Graded <span style="background:rgba(42,120,214,.45)"></span> lower than declared · <span style="background:rgba(235,104,52,.45)"></span> higher than declared</p></div>
+  <p class="intro">Each model estimates a rank for both players from a single game. The five models take different approaches to the same problem, and three are in current use.</p>
+  <div class="card"><h3>Models</h3><div class="stages">${stages}</div></div>
+  <div class="card"><h3>Accuracy</h3>
+  <p class="sub">The upper table shows the median rank each model estimates for players of each declared rank. The color shows how far the estimate is from the declared rank. The lower table shows the mean absolute error: the average distance in ranks between the estimated and declared rank, with the lowest in bold. Every game is tested on a model that was not trained on it.</p>
+  <div class="scroll"><table class="mtable">${head}${scale}<tr class="sep"><th class="l" colspan="${names.length + 1}">Mean absolute error, in ranks</th></tr>${err}</table></div>
+  <p class="mapkey">Estimated <span style="background:rgba(42,120,214,.45)"></span> below declared rank · <span style="background:rgba(235,104,52,.45)"></span> above declared rank</p></div>
   ${insideCard}
-  <div class="card"><h3>Showcase: KPMC 2025</h3>
-  <p class="sub">The seven games of the KPMC 2025 tournament (professionals and top amateurs; public records), never trained on. Each side's overall grade from every model, the learned-scale model's own position, and Zhangqi's grade (its own scale) for reference.</p>
-  <div class="scroll"><table class="mtable"><tr><th class="l">Game · side</th>${kcols.map(c => `<th>${c[1]}</th>`).join("")}<th>LS2 position</th><th>Zhangqi</th></tr>${kp}</table></div></div>`;
+  <div class="card"><h3>KPMC 2025</h3>
+  <p class="sub">Seven games from the KPMC 2025 tournament, with the rank each model estimated for both players. The models were not trained on these games. Zhangqi's grades come from a separate system with its own scale.</p>
+  <div class="scroll"><table class="mtable"><tr><th class="l">Game · side</th>${kcols.map(c => `<th>${c[1]}</th>`).join("")}<th>Zhangqi</th></tr>${kp}</table></div></div>`;
 }
 
 // ---- routing, hover -----------------------------------------------------------------------------
@@ -1626,7 +1687,7 @@ function show(tab, arg) {
   shown = { tab, arg };
   if (tab !== "game") cur = { id: null, game: null, move: 0 };
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-  ({ overview, ranks, games, curves: rankCurves, models, method: () => { main.innerHTML = HOWTO; }, game: () => gameView(arg), print: () => printView(arg) })[tab]();
+  ({ about, overview, ranks, games, curves: rankCurves, models, method: () => { main.innerHTML = HOWTO; }, game: () => gameView(arg), print: () => printView(arg) })[tab]();
   location.hash = arg ? `${tab}/${encodeURIComponent(arg)}` : tab;
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.tab));
@@ -1646,7 +1707,12 @@ document.addEventListener("mousemove", e => {
   else tip.style.display = "none";
 });
 const [t0, a0] = location.hash.slice(1).split("/");
-show(["overview", "ranks", "games", "curves", "models", "method", "game", "print"].includes(t0) ? t0 : "overview", a0 ? decodeURIComponent(a0) : undefined);
+const TABS = ["about", "overview", "ranks", "games", "curves", "models", "method", "game", "print"];
+window.addEventListener("hashchange", () => {   // links between tabs, and the Back button
+  const [t, a] = location.hash.slice(1).split("/"), arg = a ? decodeURIComponent(a) : undefined;
+  if (TABS.includes(t) && (t !== shown.tab || arg !== shown.arg)) { show(t, arg); window.scrollTo(0, 0); }
+});
+show(TABS.includes(t0) ? t0 : PUBLIC ? "about" : "overview", a0 ? decodeURIComponent(a0) : undefined);
 
 // ---- the games' rows, in parts ------------------------------------------------------------------------
 // summary.js holds the band and rank totals only, so the page is up at once; each game's Overall row comes in

@@ -8,6 +8,7 @@ professional and AI games.
 
 | tab | what |
 |---|---|
+| About | what Go Ranks is, how it works, and the terms used |
 | Overview | the measures per rank band: Best Move %, Accuracy, Match %, Avg Point Loss, Game Difficulty (9d) %, ..., and the three models' average grade (MM2-C-000, LS2-C-00B, MC2-C-000) |
 | Ranks | the same per rank, 15k to 9d, pro, top pro and AI, and a chart of each rank's range of play: declared rank against each model |
 | Rank curves | the rank curves model (RC3-C-000): each measure's median per rank |
