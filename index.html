@@ -58,6 +58,7 @@
   .perfcard .gtabs .perfrange { margin-left: auto; color: var(--muted); font-size: 12px; }
   .perfcard table { width: 100%; }
   .perfcard .who { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .srv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; margin-top: 12px; } @media (max-width: 1000px) { .srv { grid-template-columns: minmax(0, 1fr); } }
   .scalechart { max-width: 640px; margin: 10px 0 12px; } .scalechart .card { border: 0; padding: 0; }
   .gapbar { display: inline-block; height: 8px; border-radius: 2px; opacity: .6; vertical-align: middle; } td:has(> .gapbar) { min-width: 120px; }
   .ranknum { font-size: 10px; font-weight: 400; color: var(--muted); }
@@ -98,6 +99,14 @@
   .stats.onerow > * { min-width: 0; margin: 0; }
   .gv { display: grid; grid-template-columns: minmax(420px, 1.05fr) minmax(420px, 1fr); gap: 16px; align-items: start; }
   .gv-board { position: sticky; top: 8px; }
+  .kv-side .pcards { margin-top: 0; } .kv-side .pcard { padding: 10px 12px; }
+  .kv { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .kv-side { min-width: 0; }
+  .kvhead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: center; margin: 14px 0 10px; } .kvhead h2 { margin: 0; }
+  .kvhead select { font: inherit; padding: 5px 8px; border: 1px solid var(--grid); border-radius: 4px; background: var(--panel); margin-left: 6px; }
+  .kgame { cursor: pointer; } .kgame .stone { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #333; flex: none; } table.mtable .kgame th { border-bottom: 0; } .kgame:hover th, .kgame:hover td { background: #dbe9fb; } .kgame th[rowspan] { vertical-align: middle; } .kgame .who { display: inline-flex; align-items: center; gap: 8px; }
+  .kphases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .kphases .v { font-size: 15px; font-weight: 600; white-space: nowrap; } .kphases .pm { font-size: 11px; font-weight: 400; color: var(--muted); } .kphases .l { font-size: 11px; }
+  .mvcount { white-space: nowrap; min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
   .gv-panel { min-height: 400px; }
   .gtabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--grid); margin: -4px -4px 10px; padding: 0 4px; }
   .gtabs button { background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 10px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
@@ -119,7 +128,7 @@
   table.sortable th:hover { color: var(--accent); }
   table.sortable th[data-sorted]::after { content: " " attr(data-sorted); font-size: 10px; }
   .probs table td, .probs table th { padding: 4px 6px; }
-  @media (max-width: 1100px) { .gv, .pcards, .probs { grid-template-columns: 1fr; } .gv-board { position: static; } }
+  @media (max-width: 1100px) { .gv, .gv.kv, .kvhead, .pcards, .probs { grid-template-columns: 1fr; } .gv-board { position: static; } }
   #gametable { overflow-x: auto; }
   #gametable td.l:first-child { max-width: 300px; white-space: normal; }
   .cellnote { font-size: 11px; color: #9a5b12; font-weight: 400; margin-top: 2px; }
@@ -251,6 +260,7 @@
   <button data-tab="games">Games</button>
   <button data-tab="curves">Rank curves</button>
   <button data-tab="models">Models</button>
+  <button data-tab="kpmc">KPMC</button>
   <button data-tab="method">Data</button>
 </nav>
 <main id="main"></main>
@@ -386,8 +396,9 @@ const colHelp = cols => `<details class="colhelp"><summary>What the columns mean
 const BAND_RANKS = { K1: "15k–13k", K2: "12k–10k", K3: "9k–7k", K4: "6k–4k", K5: "3k–1k", "D1-3": "1d–3d", "D4-6": "4d–6d", "D7-9": "7d–9d" };
 const bandLabel = b => BAND_RANKS[b] ? `${b} (${BAND_RANKS[b]})` : b;
 const MIN_MOVES = 50;
-const MIN_GAMES = 200;   // a band or rank row with fewer games is greyed: too few to read much into
-const thinRow = r => r.moves < MIN_MOVES || (r.level !== "game" && r.games !== undefined && r.games < MIN_GAMES);
+const otherServer = () => pick.server === "kgs" || pick.server === "ogs";   // small test sets: not part of All
+const MIN_GAMES = 200, MIN_GAMES_SERVER = 50, minGames = () => otherServer() ? MIN_GAMES_SERVER : MIN_GAMES;   // a band or rank row with fewer games is greyed: too few to read much into
+const thinRow = r => r.moves < MIN_MOVES || (r.level !== "game" && r.games !== undefined && r.games < minGames());
 const CHARTS = [   // [column, title, unit, transform]
   ["top1", "Best Move %", "% of moves matching KataGo's first choice", v => 100 * v],
   ["mean_loss", "Avg Point Loss", "points lost per move", v => v],
@@ -493,7 +504,7 @@ function groupedTable(groups, firstHeader, cols, opts = {}) {
     });
   });
   return h + "</table></div>" + (groups.some(g => Object.values(g.rows).some(r => r.level !== "game" && thinRow(r)))
-    ? `<p class="note">Grey rows: fewer than ${MIN_GAMES} games.</p>` : "") + colHelp(cols);
+    ? `<p class="note">Grey rows: fewer than ${minGames()} games.</p>` : "") + colHelp(cols);
 }
 
 function levelGroups(level, key, order) {
@@ -519,11 +530,13 @@ function lineChart(title, unit, xs, series, opts = {}) {
   const x = i => L + (xs.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (xs.length - 1));
   const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(title)}">`;
-  const ticks = 4;
-  for (let k = 0; k <= ticks; k++) {
-    const v = lo + (hi - lo) * k / ticks, yy = y(v);
+  const rankStep = Math.ceil((hi - lo) / 5), ticks = opts.tick   // a rank axis: whole ranks only
+    ? Array.from({ length: Math.floor(hi) - Math.ceil(lo) + 1 }, (_, k) => Math.ceil(lo) + k).filter(v => v % rankStep === 0)
+    : [0, 1, 2, 3, 4].map(k => lo + (hi - lo) * k / 4);
+  for (const v of ticks) {
+    const yy = y(v);
     s += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="${css("--grid")}"/>` +
-         `<text x="${L - 6}" y="${yy + 4}" text-anchor="end">${+v.toFixed(hi - lo < 3 ? 2 : Math.abs(v) < 10 ? 1 : 0)}</text>`;
+         `<text x="${L - 6}" y="${yy + 4}" text-anchor="end">${opts.tick ? opts.tick(v) : +v.toFixed(hi - lo < 3 ? 2 : Math.abs(v) < 10 ? 1 : 0)}</text>`;
   }
   const every = Math.ceil(xs.length / 16);
   xs.forEach((lab, i) => { if (i % every === 0) s += `<text x="${x(i)}" y="${H - B + 16}" text-anchor="middle">${esc(lab)}</text>`; });
@@ -598,6 +611,24 @@ function compareCharts() {
   }
   return "";
 }
+// KGS and OGS ranks on the models' scales: the average rank each model gives the players of every server rank
+// (data/models.js "servers": rank, player-games, RC3, MM2, LS2, MC2)
+const SERVER_MODELS = [["Rank curves", "RC3-C-000", "--ink"], ["Rank-trained, every move", "MM2-C-000", "--m-mm2"], ["Learned scale", "LS2-C-00B", "--m-ls2"], ["Comparison-trained", "MC2-C-000", "--m-mc2"]];
+function serverRanks() {
+  const S = window.GR_MODELS && window.GR_MODELS.servers;
+  if (!S) return "";
+  const keys = `<div class="keys">${SERVER_MODELS.map(([, n, c]) => `<span style="--c:${css(c)}">${n}</span>`).join("")}</div>`;
+  const name = k => k === "kgs" ? "KGS" : "OGS";
+  const card = k => {
+    const R = S[k];
+    const chart = lineChart(`${name(k)} ranks`, "average estimated rank, on the Fox scale", R.map(r => RANK_NAME(r[0])), SERVER_MODELS.map(([, n, c], i) => ({ name: n, color: css(c),
+      points: R.map((r, x) => ({ x, y: r[i + 2], tip: `${name(k)} ${RANK_NAME(r[0])} · ${n}: ${rankText(r[i + 2])} (${r[1]} player-games)` })) })), { fit: true, tick: v => RANK_NAME(Math.round(v)) });
+    const table = `<div class="scroll"><table><tr><th class="l">${name(k)} rank</th><th>Player-games</th>${SERVER_MODELS.map(([t, n]) => `<th>${t}<br>${n}</th>`).join("")}</tr>` +
+      R.map((r, i) => `<tr class="${i % 2 ? "" : "shade"} first"><td class="l">${RANK_NAME(r[0])}</td><td>${r[1]}</td>${SERVER_MODELS.map((_, j) => `<td>${rankHtml(rankText(r[j + 2]))}</td>`).join("")}</tr>`).join("") + `</table></div>`;
+    return `<div class="srv">${chart}${table}</div>`;
+  };
+  return `<h2>KGS and OGS ranks</h2><p class="intro">Where KGS and OGS players fall on the models' scale. Every game is grouped by the player's own KGS or OGS rank, and each column gives the average rank a model estimates for that group on the Fox scale. The models were trained on Fox, professional and AI games only.</p>` + keys + card("kgs") + card("ogs");
+}
 function phaseCharts(level, key, order) {
   const keys = `<div class="keys">${PHASES.map(p => `<span style="--c:${COLOR[p]}">${PHASE_NAMES[p]}</span>`).join("")}</div>`;
   const cards = CHARTS.map(([col, title, unit, tf]) => lineChart(title, unit, order, PHASES.map(ph => ({
@@ -629,6 +660,7 @@ const HOWTO = `<article class="method">
 <h3>Reading the tables</h3>
 ${MTABLE([
   ["Rank bands", "K1 15k–13k, K2 12k–10k, K3 9k–7k, K4 6k–4k, K5 3k–1k, D1-3, D4-6, D7-9, Pro (with Top pro), AI."],
+  ["Server", "Fox, Pro, KGS or OGS. All covers the Fox, professional and AI games. KGS and OGS players are listed under the Fox rank their server rank converts to on the rank curves (RC3-C-000)."],
   ["Ranked by", "Declared rank, or the rank estimated by a model."],
   ["Phases", "Opening (moves 1–60), Middle (61–150), Endgame (151+)."],
   ["Era", "Before AI (to 2015), early AI (2016–18), current (2019 on)."],
@@ -692,20 +724,25 @@ function about() {
 <p>Each step counts as one rank, so an estimate of 5k for a declared 3k is an error of two ranks. The steps are not equal in strength: the difference between 8d and 9d is much larger than between 8k and 7k.</p>
 <p>Estimates have decimals because a model can place a player between two ranks. Kyu numbers fall as strength rises, so 4.8k is slightly stronger than 5k, while 4.8d is slightly weaker than 5d.</p>
 
+<p>KGS and OGS ranks differ from Fox ranks of the same name, so they are converted to Fox ranks using the Rank curves model. An OGS 1d, for example, corresponds to a Fox 4d.</p>
+
 <h3>Pages</h3>
 ${MTABLE([
   [`<a href="#overview">Overview</a>`, "Statistics by rank band."],
-  [`<a href="#ranks">Ranks</a>`, "Statistics by rank."],
+  [`<a href="#ranks">Ranks</a>`, "Statistics by rank, and where KGS and OGS ranks fall on the models' scale."],
   [`<a href="#curves">Rank curves</a>`, "Graphs of each statistic by rank."],
-  [`<a href="#models">Models</a>`, "The models and their accuracy."],
-  [`<a href="#method">Data</a>`, "Definitions."],
+  [`<a href="#models">Models</a>`, "The models, their accuracy and the scales they learned."],
+  [`<a href="#kpmc">KPMC</a>`, "Seven games from the KPMC 2025 tournament, with a board, each model's grades and the move data for every game."],
+  [`<a href="#method">Data</a>`, "What each statistic means and how the games were analyzed."],
 ])}
 
 <h3>Terms</h3>
 ${MTABLE([
   ["Rank", "Kyu ranks (k) run from 15k up to 1k, followed by dan ranks (d) from 1d up to 9d. Pro, Top pro and AI are above 9d."],
-  ["Declared rank", "The player's rank on Fox when the game was played."],
+  ["Declared rank", "The player's rank on the server when the game was played. KGS and OGS ranks are converted to Fox ranks."],
   ["Estimated rank", "The rank a model gives a player for one game."],
+  ["±", "The margin of an estimated rank. In testing, 68 % of games had a declared rank within this distance of the estimate."],
+  ["Phase", "A part of the game: opening (moves 1–60), middle (61–150) and endgame (151 onward). A model grades a phase when the player made at least 20 moves in it."],
   ["Model", "A program that learns the relationship between how a game was played and the players' ranks."],
   ["Network", "A neural network: a type of model that learns patterns directly from examples."],
   ["Points lost", "The difference between the expected score before a move and after it, as judged by KataGo."],
@@ -718,6 +755,8 @@ ${MTABLE([
   [`<a href="https://kifudepot.net">Kifu Depot</a>`, "Professional tournament games."],
   [`<a href="https://www.goratings.org">Go Ratings</a>`, "Professional ratings, used to separate Pro and Top pro."],
   [`<a href="http://www.yss-aya.com/cgos/19x19/archive.html">CGOS</a>`, "AI games, from the Computer Go Server."],
+  [`<a href="https://u-go.net/gamerecords/">u-go.net</a>`, "KGS games, used to place KGS ranks on the models' scale."],
+  [`<a href="https://za3k.com/ogs">OGS database dump</a>`, "OGS games, used to place OGS ranks on the models' scale."],
 ])}
 </article>`;
 }
@@ -784,7 +823,7 @@ function ranks() {
   const order = pick.band ? all.filter(rk => rows.some(r => r.level === "rank" && r.rank === rk && r.band === pick.band)) : all;
   main.innerHTML = `<h2>Ranks${pick.band ? " in " + pick.band : ""}${eraTitle()}</h2><p class="intro">Each row combines every game at one rank. Ranked by changes how the games are assigned to rows: by the player's declared rank, or by the rank a model estimated.</p>` + bandSelect(bandsHere) +
     groupedTable(levelGroups("rank", "rank", order), "Rank", visibleCols()) +
-    (pick.band ? "" : compareCharts()) +
+    (pick.band || otherServer() ? "" : compareCharts()) + (pick.band ? "" : serverRanks()) +
     `<h2>By individual rank${pick.band ? " in " + pick.band : ""}</h2>` + phaseCharts("rank", "rank", order);
   const rp = document.getElementById("rangepick");
   if (rp) rp.onchange = e => { pick.rangeCol = e.target.value; ranks(); };
@@ -978,10 +1017,10 @@ function boardSVG(board, n, marks) {   // the position after n moves; marks: {la
   boardAt(board, n).forEach((col, k) => { const [x, y] = k.split(",").map(Number);
     s += `<circle cx="${pad + c * x}" cy="${pad + c * y}" r="${c * 0.47}" fill="${col === "B" ? "#1f1f1e" : "#f7f7f4"}" stroke="#333" stroke-width="${col === "B" ? 0 : 0.8}"/>`; });
   // The marks: filled discs, no rings — blue = KataGo's Best Move for the move to play, green =
-  // the other moves the player could have chosen (marks.good: 20 %+ of the best move's visits, the Match % rule); a
+  // the next best moves, four at most (marks.good, best first: 20 %+ of the best move's visits, the Match % rule); a
   // small dot in the mover's colour = the move actually played next; a small contrasting dot on the last stone played.
   const disc = (mv, fill) => { const p = gtpXY(mv, size); if (p) s += `<circle cx="${pad + c * p[0]}" cy="${pad + c * p[1]}" r="${c * 0.4}" fill="${fill}" stroke="#ffffff" stroke-width="1"/>`; };
-  if (marks && marks.good) marks.good.split(" ").filter(Boolean).forEach(mv => disc(mv, "#2e9e5b"));
+  if (marks && marks.good) marks.good.split(" ").filter(Boolean).slice(0, 4).forEach(mv => disc(mv, "#2e9e5b"));
   if (marks && marks.best) disc(marks.best, "#2a78d6");
   if (marks && marks.next) {
     const p = gtpXY(marks.next, size);
@@ -1061,6 +1100,8 @@ const TL_HIGHLIGHT = "#6cc04a";
 function rankLabel(v) { const r = Math.round(v); return r >= 1 ? `${r}d` : `${1 - r}k`; }
 // a best move: KataGo's first choice or one as good (losing 0.1 point or less; report.c BEST_LOSS)
 const isBest = m => m.engine_rank === 0 || (typeof m.loss === "number" && m.loss <= 0.1);
+// a Tough Spot found: the move lost under 2.5 % win rate (Key Move Found %, report.c difficulty_wr); older game files have points only
+const isFound = m => m.found != null ? m.found === 1 : m.loss !== null && m.loss < 2;
 const isGood = m => m.accuracy !== null && m.accuracy !== undefined && m.accuracy !== "" && m.accuracy >= 20;
 function levelText(v) { return v >= 11.95 ? "AI" : rankText(v); }
 function highlights(list, levels) {
@@ -1128,11 +1169,12 @@ function timelineChart(d) {
         (h.parts.length > 1 ? ` (the average of ${h.parts.length} runs: ${h.parts.map(p => `${p.a}–${p.b} ${rankText(p.level)}`).join(", ")})` : "") +
         (h.a <= 40 ? " — opening moves often match KataGo from memory" : "");
       s += `<rect x="${x0}" y="${lane(1) + 1}" width="${w}" height="${LANE - 2}" rx="3" fill="${TL_HIGHLIGHT}" stroke="#2d5a1b" stroke-width="0.8" pointer-events="none"/>`;
-      if (w >= 26) s += `<text x="${x0 + w / 2}" y="${lane(1) + 14}" text-anchor="middle" font-size="12" font-weight="700" fill="#111" pointer-events="none">${levelText(h.level)}</text>`;
+      const full = levelText(h.level), name = full.replace(/ \(.*/, ""), label = [full, name, h.level.toFixed(1), RANK_NAME(Math.round(h.level)), String(Math.round(h.level))].find(t => w >= 6.5 * t.length + 3);
+      if (label) s += `<text x="${x0 + w / 2}" y="${lane(1) + 14}" text-anchor="middle" font-size="12" font-weight="700" fill="#111" pointer-events="none">${label}</text>`;
     });
     // key moments
     list.filter(m => m.p_err_9d >= 0.5).forEach(m => {
-      const found = m.loss !== null && m.loss < 2;
+      const found = isFound(m);
       const tip = `Move ${m.move} (${COLOR_NAMES[c]}): Tough Spot (a 9d errs ${Math.round(100 * m.p_err_9d)} %) — ${found ? "found" : "missed"}, lost ${lossText(m.loss)}`;
       const cx = x(m.move), cy = lane(2) + LANE / 2;
       s += found ? `<circle cx="${cx}" cy="${cy}" r="4.5" fill="#0aac23" stroke="#fff" stroke-width="1.5"/>`
@@ -1146,7 +1188,7 @@ function timelineChart(d) {
     // right: the player's shares, as Zhangqi shows them
     const scored = list.filter(m => m.accuracy !== null && m.accuracy !== undefined && m.accuracy !== "");
     const pct = f => scored.length ? `${(100 * scored.filter(f).length / scored.length).toFixed(1)} %` : "–";
-    const tough = list.filter(m => m.p_err_9d >= 0.5), found = tough.filter(m => m.loss !== null && m.loss < 2).length;
+    const tough = list.filter(m => m.p_err_9d >= 0.5), found = tough.filter(isFound).length;
     s += `<text x="${W - R + 8}" y="${lane(0) + 14}" font-size="12" font-weight="600" fill="#111">${pct(isBest)}</text>`;
     s += `<text x="${W - R + 8}" y="${lane(1) + 14}" font-size="12" font-weight="600" fill="#111">${pct(isGood)}</text>`;
     s += `<text x="${W - R + 8}" y="${lane(2) + 14}" font-size="12" fill="#111">${found}/${tough.length} found</text>`;
@@ -1157,7 +1199,7 @@ function timelineChart(d) {
     <dt>Best move</dt><dd>A mark on every move that was KataGo's first choice. The share is on the right.</dd>
     <dt>Good move</dt><dd>A mark on every move with at least 20 % of KataGo's best move's visits (the Match % rule). The share is on the right.</dd>
     <dt><span style="background:${TL_HIGHLIGHT};padding:0 5px;border-radius:3px">Highlights</span></dt><dd>Runs of high-quality moves. Each move's quality is the policy network its choice is closest to: a KataGo-Human rank profile (15k … 9d) or KataGo itself ("AI"); moves every network would play are not counted. A highlight has at least 6 such moves, 80 % or more of them at 9d or KataGo level; a move closest to a profile below 5d (a real mistake) ends it. It is labelled with the average quality of all its moves. Only runs that touch are joined. Opening runs can read high: memorised moves match KataGo.</dd>
-    <dt>Key moments</dt><dd>Tough Spots (a 9d errs there half the time or more): <span style="color:#0aac23">●</span> the player found a good move, <span style="color:#dc3c3d">✕</span> missed it.</dd>
+    <dt>Key moments</dt><dd>Tough Spots (a 9d errs there half the time or more): <span style="color:#0aac23">●</span> the player's move lost less than 2.5 % win rate, <span style="color:#dc3c3d">✕</span> it lost more.</dd>
     <dt>Engine-like</dt><dd>Spans of consecutive moves with Engine Likeness over 50 %.</dd>
   </dl><p>Hover for details; click anywhere on a player's lanes to go to that move.</p>`);
   return `<div class="chart"><h3 class="sub">Game timeline ${help}</h3>${s}</svg></div>`;
@@ -1477,11 +1519,12 @@ function drawGame() {
       (m ? `${COLOR_NAMES[m.color]} · ${PHASE_NAMES[m.phase]}` : `${COLOR_NAMES[(d.board.moves[cur.move - 1] || [""])[0]] || ""} · not analysed`));
     const toPlay = COLOR_NAMES[(d.board.moves[cur.move - 1] || [""])[0]] || "";
     const boardKey = cur.move > total ? "" : `${toPlay} to play · blue = KataGo's Best Move` + (m ? ` ${m.engine_best}` : "") +
-      " · green = other good moves (20 %+ of the best move's visits) · small dot = played" + (m ? ` ${m.played}` : "");
+      " · green = the next best moves, up to 4 (20 %+ of the best move's visits) · small dot = played" + (m ? ` ${m.played}` : "");
     box.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px">
         <button class="back" data-step="-10">«</button><button class="back" data-step="-1">◀</button>
         <input type="range" id="mvslider" min="0" max="${total}" value="${cur.move - 1}" style="flex:1;min-width:80px">
         <button class="back" data-step="1">▶</button><button class="back" data-step="10">»</button>
+        ${d.grades ? `<span class="mvcount" data-tip="${esc(boardKey)}">${cur.move - 1} / ${total}</span>` : ""}
         <label style="white-space:nowrap"><input type="checkbox" id="owntoggle" ${cur.showOwn ? "checked" : ""}> Ownership</label></div>` +
       // the position before the move under review: its previous move ringed, KataGo's Best Move (blue circle), the
       // move played (dot; inside the blue circle when it was the Best Move)
@@ -1493,7 +1536,8 @@ function drawGame() {
       "";
     // the current move's data: a strip between the player cards and the board
     const cell = (k, v) => `<div class="mcell"><div class="mv">${v}</div><div class="ml">${k}</div></div>`;
-    document.getElementById("movestrip").innerHTML =
+    const strip = document.getElementById("movestrip");
+    if (strip) strip.innerHTML =
       `<div class="mhead"><b>${esc(label)}</b><span>${esc(boardKey)}</span></div><div class="mcells">` +
       cell("Played / Best Move", m ? `${esc(m.played)} / ${esc(m.engine_best)}` : "–") +
       cell("Point Loss", m ? lossText(m.loss) : "–") +
@@ -1654,7 +1698,7 @@ function printView(id) {
 
 function step(k) { if (!cur.game || !cur.game.board) return; cur.move = Math.max(1, Math.min(cur.game.board.moves.length + 1, cur.move + k)); drawGame(); }
 
-// ---- Models: how the grading models evolved, their rating scales side by side, and the KPMC 2025 games ----------
+// ---- Models: how the grading models evolved, their rating scales side by side ----------
 const RANK_NAME = r => r >= 12 ? "AI" : r === 11 ? "Top pro" : r === 10 ? "Pro" : r >= 1 ? `${r}d` : `${1 - r}k`;
 const MODEL_STAGES = [
   ["RC3-C-000", "Rank curves", "A statistical model. For each statistic it finds the rank whose median matches the game, then combines those ranks into one estimate. It covers 15k to Top pro; AI play is beyond its range.", "earlier"],
@@ -1678,11 +1722,6 @@ function models() {
       return v == null ? `<td class="na">–</td>` : `<td class="${v === best ? "best" : ""}">${v.toFixed(2)}</td>`; }).join("") + `</tr>`).join("");
   const stages = MODEL_STAGES.map(([n, t, d, k], i) => `<div class="stage ${k}"><div class="snum">${i < 2 ? i + 1 : 3}</div>` +
     `<div><div class="stitle">${t} <span class="mname">${n}</span>${k === "current" ? ` <span class="badge">current</span>` : ""}</div><div class="sdesc">${d}</div></div></div>`).join("");
-  const K = M.kpmc_models, kcols = [["rc", `Rank curves<br><span class="mname">${K.rc}</span>`], ["nw", `V4 network<br><span class="mname">${K.nw}</span>`],
-    ["mm", `<span class="mname">MM2-C-000</span>`], ["ls", `<span class="mname">LS2-C-00B</span>`], ["mc", `<span class="mname">MC2-C-000</span>`]];
-  const kp = M.kpmc.map((g, i) => `<tr class="${i && g.round !== M.kpmc[i - 1].round ? "newgame" : ""}"><th scope="row" class="l">Round ${g.round.slice(1)} · ${g.color === "B" ? "Black" : "White"} · ${esc(g.player || "")}</th>` +
-    kcols.map(([k]) => `<td>${rankHtml(rankText(g[k]))}</td>`).join("") +
-    `<td>${g.zq.toFixed(1)}</td></tr>`).join("");
   // inside each model: its own value for each rank (V4's calibration, MC2's score, LS2's scale position) and the step
   // from the rank below, as a bar scaled to that model's average step: long bars are ranks the model sees far apart
   const IN = M.internal || [], icol = [["V4 network reading", "NW1-C-020"], ["Comparison score", "MC2-C-000"], ["Scale position", "LS2-C-00B"]];
@@ -1716,10 +1755,80 @@ function models() {
   <div class="scroll"><table class="mtable">${head}${scale}<tr class="sep"><th class="l" colspan="${names.length + 1}">Mean absolute error, in ranks</th></tr>${err}</table></div>
   <p class="mapkey">Estimated <span style="background:rgba(42,120,214,.45)"></span> below declared rank · <span style="background:rgba(235,104,52,.45)"></span> above declared rank</p></div>
   ${insideCard}
-  ${scaleCard}
-  <div class="card"><h3>KPMC 2025</h3>
-  <p class="sub">Seven games from the KPMC 2025 tournament, with the rank each model estimated for both players. The models were not trained on these games. Zhangqi's grades come from a separate system with its own scale.</p>
-  <div class="scroll"><table class="mtable"><tr><th class="l">Game · side</th>${kcols.map(c => `<th>${c[1]}</th>`).join("")}<th>Zhangqi</th></tr>${kp}</table></div></div>`;
+  ${scaleCard}`;
+}
+
+// ---- KPMC 2025: the tournament's games, graded by every model, and a page per game (data/kpmc/R<n>.js) ----------
+const KPMC_MODELS = [["mm2", "MM2-C-000"], ["ls2", "LS2-C-00B"], ["mc2", "MC2-C-000"]];
+let kpmcModel = "mm2";   // the model whose grades the player cards show (the page's Model list)
+function kpmc() {
+  const M = window.GR_MODELS;
+  if (!M) { main.innerHTML = `<h2>KPMC 2025</h2><p class="sub">The games' data (data/models.js) is not here.</p>`; return; }
+  const K = M.kpmc_models, kcols = [["rc", `Rank curves<br><span class="mname">${K.rc}</span>`], ["nw", `V4 network<br><span class="mname">${K.nw}</span>`],
+    ["mm", `<span class="mname">MM2-C-000</span>`], ["ls", `<span class="mname">LS2-C-00B</span>`], ["mc", `<span class="mname">MC2-C-000</span>`]];
+  // one block per game: both players highlight together and open the same page
+  const side = g => `<th scope="row" class="l"><span class="who"><span class="stone" style="background:${g.color === "B" ? "#1f1f1e" : "#fafaf7"}"></span>${esc(g.player || COLOR_NAMES[g.color])}</span></th>` +
+    kcols.map(([k]) => `<td>${rankHtml(rankText(g[k]))}</td>`).join("") + `<td>${g.zq.toFixed(1)}</td>`;
+  const rows = [...new Set(M.kpmc.map(g => g.round))].map((round, i) => { const two = M.kpmc.filter(g => g.round === round);
+    return `<tbody class="kgame" data-kpmc="${round}">` + two.map((g, j) => `<tr class="${i && !j ? "newgame" : ""}">${j ? "" : `<th scope="rowgroup" rowspan="${two.length}" class="l">Round ${round.slice(1)}</th>`}${side(g)}</tr>`).join("") + "</tbody>"; }).join("");
+  main.innerHTML = `<h2>KPMC 2025</h2>
+  <div class="card"><p class="sub">Seven games from the KPMC 2025 tournament, with the rank each model estimated for both players. The models were not trained on these games. Zhangqi's grades come from a separate system with its own scale. Click a game to open its board and move data.</p>
+  <div class="scroll"><table class="mtable"><thead><tr><th class="l">Game</th><th class="l">Player</th>${kcols.map(c => `<th>${c[1]}</th>`).join("")}<th>Zhangqi</th></tr></thead>${rows}</table></div></div>`;
+}
+function loadKpmc(id, then) {
+  if (window.GR_KPMC && window.GR_KPMC[id]) return then(window.GR_KPMC[id]);
+  const s = document.createElement("script");
+  s.src = `data/kpmc/${id}.js?v=${DATA_VERSION}`;
+  s.onload = () => then((window.GR_KPMC || {})[id] || null);
+  s.onerror = () => then(null);
+  document.head.appendChild(s);
+}
+function kpmcCard(d, c) {   // the player: the chosen model's grade of the game and of each phase (from 20 moves of the player), then the main measures
+  const G = d.grades[c][kpmcModel], r = d.rows[c].overall, v = (k, f) => r[k] == null || r[k] === "" ? "–" : f(+r[k]);
+  return `<div class="pcard"><div class="who"><span class="stone" style="background:${c === "B" ? "#1f1f1e" : "#fafaf7"}"></span>${esc(d.names[c])}</div>
+    <div class="perf">${rankHtml(rankText(G.overall[0]))} <small>± ${G.overall[1].toFixed(1)}</small></div>
+    <div class="kphases">${PHASES.slice(1).map(p => `<div><div class="v">${G[p] ? rankHtml(rankText(G[p][0])) : "–"}</div><div class="l">${PHASE_NAMES[p]}${G[p] ? ` <span class="pm">± ${G[p][1].toFixed(1)}</span>` : ""}</div></div>`).join("")}</div>
+    <div class="kpis">
+      <div class="kpi"><div class="v">${v("accuracy", x => x.toFixed(1))}</div><div class="l">Accuracy</div></div>
+      <div class="kpi"><div class="v">${v("match_pct", x => x.toFixed(1) + " %")}</div><div class="l">Match %</div></div>
+      <div class="kpi"><div class="v">${v("mean_loss", x => x.toFixed(2))}</div><div class="l">Avg Point Loss</div></div>
+      <div class="kpi"><div class="v">${v("hard_found_pct", x => Math.round(x) + " %")}</div><div class="l">Key Move Found %</div></div>
+    </div></div>`;
+}
+function kpmcGame(id) {
+  if (!/^R[1-7]$/.test(id)) return kpmc();
+  cur = { id, game: null, move: 0, tab: "timeline" };
+  main.innerHTML = `<button class="back" data-kpmc="">← KPMC 2025</button><div class="kvhead"><h2 id="khead">Round ${id.slice(1)}</h2>
+      <label>Model <select id="kmodel">${KPMC_MODELS.map(([m, n]) => `<option value="${m}" ${m === kpmcModel ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>
+    <div class="gv kv">
+      <div class="card gv-board"><div id="boardbox">Loading…</div></div>
+      <div class="kv-side"><div class="pcards" id="pcards"></div>
+        <div class="card gv-panel"><div class="gtabs" id="gtabs">${GAME_TABS.map(([k, n]) => `<button data-tab="${k}" class="${k === cur.tab ? "on" : ""}">${n}</button>`).join("")}</div>
+          <div id="gpanel"></div></div></div>
+    </div>`;
+  document.getElementById("gpanel").addEventListener("click", e => {
+    const b = e.target.closest("[data-ph]"), a = e.target.closest("[data-area]");
+    if (b) { cur.phaseTab = b.dataset.ph; renderPanel(); }
+    if (a) { cur.areaTab = a.dataset.area; renderPanel(); }
+  });
+  document.getElementById("gtabs").onclick = e => {
+    const b = e.target.closest("[data-tab]"); if (!b) return;
+    cur.tab = b.dataset.tab;
+    document.querySelectorAll("#gtabs button").forEach(x => x.classList.toggle("on", x === b));
+    renderPanel();
+  };
+  loadKpmc(id, d => {
+    if (cur.id !== id) return;
+    if (!d) { document.getElementById("boardbox").textContent = "This game's data did not load."; return; }
+    cur.game = d;
+    cur.groups = ["B", "W"].map(c => ({ label: `${COLOR_NAMES[c]} · ${d.names[c]}`, rows: d.rows[c], color: c }));
+    document.getElementById("khead").textContent = `Round ${id.slice(1)} · ${d.names.B} (Black) – ${d.names.W} (White) · komi ${d.komi}`;
+    const cards = () => { document.getElementById("pcards").innerHTML = ["B", "W"].map(c => kpmcCard(d, c)).join(""); };
+    document.getElementById("kmodel").onchange = e => { kpmcModel = e.target.value; cards(); };
+    cards();
+    cur.move = 1;
+    drawGame();
+  });
 }
 
 // ---- routing, hover -----------------------------------------------------------------------------
@@ -1729,11 +1838,12 @@ function show(tab, arg) {
   shown = { tab, arg };
   if (tab !== "game") cur = { id: null, game: null, move: 0 };
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-  ({ about, overview, ranks, games, curves: rankCurves, models, method: () => { main.innerHTML = HOWTO; }, game: () => gameView(arg), print: () => printView(arg) })[tab]();
+  ({ about, overview, ranks, games, curves: rankCurves, models, kpmc: () => arg ? kpmcGame(arg) : kpmc(), method: () => { main.innerHTML = HOWTO; }, game: () => gameView(arg), print: () => printView(arg) })[tab]();
   location.hash = arg ? `${tab}/${encodeURIComponent(arg)}` : tab;
 }
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.tab));
 main.addEventListener("click", e => {
+  const kg = e.target.closest("[data-kpmc]"); if (kg) { show("kpmc", kg.dataset.kpmc || undefined); return window.scrollTo(0, 0); }
   const go = e.target.closest("[data-go]"); if (go) return show("game", go.dataset.go);
   const st = e.target.closest("[data-step]"); if (st) return step(+st.dataset.step);
   const mv = e.target.closest("[data-move]"); if (mv && cur.game) { cur.move = +mv.dataset.move; drawGame(); }
@@ -1749,7 +1859,7 @@ document.addEventListener("mousemove", e => {
   else tip.style.display = "none";
 });
 const [t0, a0] = location.hash.slice(1).split("/");
-const TABS = ["about", "overview", "ranks", "games", "curves", "models", "method", "game", "print"];
+const TABS = ["about", "overview", "ranks", "games", "curves", "models", "kpmc", "method", "game", "print"];
 window.addEventListener("hashchange", () => {   // links between tabs, and the Back button
   const [t, a] = location.hash.slice(1).split("/"), arg = a ? decodeURIComponent(a) : undefined;
   if (TABS.includes(t) && (t !== shown.tab || arg !== shown.arg)) { show(t, arg); window.scrollTo(0, 0); }
