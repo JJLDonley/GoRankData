@@ -270,11 +270,11 @@
 <dialog id="helpdlg"><form method="dialog"><h3></h3><div class="helpbody"></div><div style="text-align:right"><button>Close</button></div></form></dialog>
 </div>
 <div class="tip" id="tip"></div>
-<script>const DATA_VERSION = "20261216023125";   // the publish step stamps each publish, so browsers never keep an older copy of the data</script>
-<script src="data/summary.js?v=20261216023125"></script>
-<script src="data/rank_graph.js?v=20261216023125"></script>
-<script src="data/models.js?v=20261216023125"></script>
-<script src="data/summary_range.js?v=20261216023125"></script>
+<script>const DATA_VERSION = "20261216030039";   // the publish step stamps each publish, so browsers never keep an older copy of the data</script>
+<script src="data/summary.js?v=20261216030039"></script>
+<script src="data/rank_graph.js?v=20261216030039"></script>
+<script src="data/models.js?v=20261216030039"></script>
+<script src="data/summary_range.js?v=20261216030039"></script>
 <script>
 "use strict";
 // Fixed names: phases and columns, in this order.
@@ -291,7 +291,7 @@ const COLUMNS = [
   ["x_pl_0", "< 0.5 pts"], ["x_pl_1", "0.5–2 pts"], ["x_pl_2", "2–5 pts"], ["x_pl_3", "5–10 pts"], ["x_pl_4", "10+ pts"],
   ["x_wl_0", "< 2 %"], ["x_wl_1", "2–5 %"], ["x_wl_2", "5–10 %"], ["x_wl_3", "10–20 %"], ["x_wl_4", "20 %+"],
   // the three models' grade of each game (each side), averaged over the rank's / band's games
-  ["x_rank_mm2", "MM2-C-040"], ["x_rank_ls2", "LS2-C-0CB"], ["x_rank_mc2", "MC2-C-040"],
+  ["x_rank_mm2", "MM2-C-040"], ["x_rank_ls2", "LS2-C-0C3"], ["x_rank_mc2", "MC2-C-040"],
 ];
 // Column chooser: the tables show the original columns by default; the new measures appear when
 // ticked in the "Columns" pop-up. The choice is remembered in this browser.
@@ -332,7 +332,7 @@ const WRAP = { "Games Analyzed": "Games<br>Analyzed", "Moves Analyzed": "Moves<b
   "Avg Point Loss": "Avg Point<br>Loss", "Key Moment Top Move %": "Key Moment<br>Top Move %",
   "Game Difficulty (9d) %": "Game Difficulty<br>(9d) %", "Tough Spots (per game)": "Tough Spots<br>(per game)", "Key Move Found % (per game)": "Key Move Found %<br>(per game)",
   "Engine Likeness %": "Engine<br>Likeness %", "AI-like span (moves)": "AI-like span<br>(moves)" };
-for (const m of ["MM2-C-040", "LS2-C-0CB", "MC2-C-040"]) WRAP[m] = `Estimated rank<br>${m}`;
+for (const m of ["MM2-C-040", "LS2-C-0C3", "MC2-C-040"]) WRAP[m] = `Estimated rank<br>${m}`;
 const head = t => WRAP[t] || esc(t);
 // What each column is (the header tips, "What the columns mean", the Data tab): one direct sentence, no commentary.
 const DEFS = {
@@ -349,7 +349,7 @@ const DEFS = {
   x_move_quality_raw: "Average rank level of the moves.",
   x_score_swing: "Average change in the score lead per move.", x_lead_changes: "Number of lead changes per game.",
   x_steadiness: "Standard deviation of points lost per move.", x_max_loss: "Most points lost on a single move.",
-  x_rank_mm2: "Average rank estimated by MM2-C-040.", x_rank_ls2: "Average rank estimated by LS2-C-0CB.", x_rank_mc2: "Average rank estimated by MC2-C-040.",
+  x_rank_mm2: "Average rank estimated by MM2-C-040.", x_rank_ls2: "Average rank estimated by LS2-C-0C3.", x_rank_mc2: "Average rank estimated by MC2-C-040.",
   same_area_pct: "Percentage of moves in the same area of the board as KataGo's first choice.",
   direction_err_per100: "Percentage of moves that lose 0.5 points or more in a different area from KataGo's first choice.",
   local_err_per100: "Percentage of moves that lose 0.5 points or more in the same area as KataGo's first choice.",
@@ -420,7 +420,7 @@ const COLOR_NAME = Object.fromEntries(COLORS);
 let pick = { band: "", era: "", server: "", color: "", by: "", phases: false };   // the dropdown choices (shared by every tab)
 // "Ranked by": the band and rank rows as each model files the games (data/summary_by_<model>.js: the same games and measures,
 // each side under the rank the model grades it, rounded); "" = the declared ranks
-const RANKED_BY = [["", "Declared rank"], ["mm2", "MM2-C-040"], ["ls2", "LS2-C-0CB"], ["mc2", "MC2-C-040"]];
+const RANKED_BY = [["", "Declared rank"], ["mm2", "MM2-C-040"], ["ls2", "LS2-C-0C3"], ["mc2", "MC2-C-040"]];
 const BY_NAME = Object.fromEntries(RANKED_BY);
 let rows = [];
 function sourceRows() {
@@ -560,7 +560,7 @@ function lineChart(title, unit, xs, series, opts = {}) {
 
 // Declared rank vs the models: per rank, the games filed by their declared rank and by each model's grade (data/summary_range.js:
 // each measure's average and the averages of the rank's lowest and highest quarter of games on it)
-const COMPARE = [["declared", "Declared rank", "--ink"], ["mm2", "MM2-C-040", "--m-mm2"], ["ls2", "LS2-C-0CB", "--m-ls2"],
+const COMPARE = [["declared", "Declared rank", "--ink"], ["mm2", "MM2-C-040", "--m-mm2"], ["ls2", "LS2-C-0C3", "--m-ls2"],
                  ["mc2", "MC2-C-040", "--m-mc2"]];
 // A range chart: per rank, one bar per series from the low end to the high end, a dot at the average
 function rangeChart(title, unit, xs, series) {
@@ -613,7 +613,7 @@ function compareCharts() {
 }
 // KGS and OGS ranks on the models' scales: the average rank each model gives the players of every server rank
 // (data/models.js "servers": rank, player-games, RC3, MM2, LS2, MC2)
-const SERVER_MODELS = [["Rank curves", "RC3-C-000", "--ink"], ["Rank-trained, every move", "MM2-C-040", "--m-mm2"], ["Learned scale", "LS2-C-0CB", "--m-ls2"], ["Comparison-trained", "MC2-C-040", "--m-mc2"]];
+const SERVER_MODELS = [["Rank curves", "RC3-C-000", "--ink"], ["Rank-trained, every move", "MM2-C-040", "--m-mm2"], ["Learned scale", "LS2-C-0C3", "--m-ls2"], ["Comparison-trained", "MC2-C-040", "--m-mc2"]];
 function serverRanks() {
   const S = window.GR_MODELS && window.GR_MODELS.servers;
   if (!S) return "";
@@ -1704,7 +1704,7 @@ const MODEL_STAGES = [
   ["RC3-C-000", "Rank curves", "A statistical model. For each statistic it finds the rank whose median matches the game, then combines those ranks into one estimate. It covers 15k to Top pro; AI play is beyond its range.", "earlier"],
   ["NW1-C-020", "V4 network", "A neural network that takes a game's statistics and outputs a rank. It learns how the statistics interact, where the rank curves read each one separately. Its output is calibrated so that average estimates match the declared ranks.", "earlier"],
   ["MM2-C-040", "Rank-trained, every move", "A neural network that reads every move of the game as well as its statistics. It is trained directly to predict the declared rank. Its estimates are the closest to declared ranks overall.", "current"],
-  ["LS2-C-0CB", "Learned scale", "A neural network that builds its own scale of play. It places each player by their moves, the human profiles, and the lead and win rate during the game. The scale adjusts after every game. When the scale is finished, each position on it is converted to a rank. The estimate is based on how the game was played. Declared ranks are not used to place players.", "current"],
+  ["LS2-C-0C3", "Learned scale", "A neural network that builds its own scale of play. It places each player by their moves, the human profiles, and the lead and win rate during the game. The scale adjusts after every game. When the scale is finished, each rank is set at the average position of its players, and those averages convert a game's position to a rank. The estimate is based on how the game was played. Declared ranks are not used to place players.", "current"],
   ["MC2-C-040", "Comparison-trained", "A neural network trained on pairs of players to predict which one is ranked higher. It learns a strength score for each player, which is then converted to a rank. Each player is estimated separately. Its estimates are the closest to declared ranks from 1d to 9d.", "current"],
 ];
 function models() {
@@ -1724,7 +1724,7 @@ function models() {
     `<div><div class="stitle">${t} <span class="mname">${n}</span>${k === "current" ? ` <span class="badge">current</span>` : ""}</div><div class="sdesc">${d}</div></div></div>`).join("");
   // inside each model: its own value for each rank (V4's calibration, MC2's score, LS2's scale position) and the step
   // from the rank below, as a bar scaled to that model's average step: long bars are ranks the model sees far apart
-  const IN = M.internal || [], icol = [["V4 network reading", "NW1-C-020"], ["Comparison score", "MC2-C-040"], ["Scale position", "LS2-C-0CB"]];
+  const IN = M.internal || [], icol = [["V4 network reading", "NW1-C-020"], ["Comparison score", "MC2-C-040"], ["Scale position", "LS2-C-0C3"]];
   const avgStep = c => (IN[IN.length - 1][c + 1] - IN[0][c + 1]) / (IN.length - 1);
   const inside = IN.map((row, i) => `<tr><th scope="row" class="l">${RANK_NAME(row[0])}</th>` + icol.map((_, c) => {
     const v = row[c + 1], step = i ? v - IN[i - 1][c + 1] : null, w = step == null ? 0 : Math.max(0, Math.min(120, 30 * step / avgStep(c)));
@@ -1734,7 +1734,7 @@ function models() {
   <div class="scroll"><table class="mtable"><tr><th class="l">Rank</th>${icol.map(([t, n]) => `<th colspan="2" class="l">${t}<br><span class="mname">${n}</span></th>`).join("")}</tr>${inside}</table></div></div>` : "";
   // the learned scales: LS2's and MC2's own value for each rank (data/models.js "internal": rank, V4,
   // MC2, LS2), put on a common 0-100 (15k = 0, AI = 100), as a chart and as a table with each step from the rank below
-  const LSC = [["Learned scale", "LS2-C-0CB", 3, "--m-ls2"], ["Comparison-trained", "MC2-C-040", 2, "--m-mc2"]];
+  const LSC = [["Learned scale", "LS2-C-0C3", 3, "--m-ls2"], ["Comparison-trained", "MC2-C-040", 2, "--m-mc2"]];
   const at = (i, c) => 100 * (IN[i][c] - IN[0][c]) / (IN[IN.length - 1][c] - IN[0][c]);
   const maxStep = IN.length ? Math.max(...LSC.flatMap(([, , c]) => IN.slice(1).map((_, i) => at(i + 1, c) - at(i, c)))) : 1;
   const scaleRows = IN.map((row, i) => `<tr><th scope="row" class="l">${RANK_NAME(row[0])}</th>` + LSC.map(([, , c, col]) => {
@@ -1742,7 +1742,7 @@ function models() {
     return `<td>${at(i, c).toFixed(1)}</td><td>${step == null ? "–" : "+" + step.toFixed(1)}</td>` +
       `<td class="l">${step == null ? "" : `<span class="gapbar" style="width:${(100 * step / maxStep).toFixed(0)}px;background:var(${col})"></span>`}</td>`; }).join("") + `</tr>`).join("");
   const scaleCard = IN.length ? `<div class="card"><h3>Learned scale</h3>
-  <p class="sub">LS2-C-0CB places each player by how the game was played. MC2-C-040 is trained by comparing players: for two players of different ranks, it learns which one is ranked higher. Neither is told how far apart the ranks are, so each learns its own spacing. Both scales are shown from 0 (15k) to 100 (AI). Gap is the increase from the rank below; a larger gap means the model sees a larger difference in play.</p>
+  <p class="sub">LS2-C-0C3 places each player by how the game was played. MC2-C-040 is trained by comparing players: for two players of different ranks, it learns which one is ranked higher. Neither is told how far apart the ranks are, so each learns its own spacing. Both scales are shown from 0 (15k) to 100 (AI). Gap is the increase from the rank below; a larger gap means the model sees a larger difference in play.</p>
   <div class="scalechart">${lineChart("Position on the scale", "where the model places each rank, 15k = 0, AI = 100", IN.map(r => RANK_NAME(r[0])), LSC.map(([, n, c, col]) => ({ name: n, color: css(col),
     points: IN.map((r, i) => ({ x: i, y: at(i, c), tip: `${RANK_NAME(r[0])} · ${n}: ${at(i, c).toFixed(1)}` })) })))}</div>
   <div class="scroll"><table class="mtable"><tr><th class="l">Declared rank</th>${LSC.map(([t, n]) => `<th>${t}<br><span class="mname">${n}</span></th><th>Gap</th><th></th>`).join("")}</tr>${scaleRows}</table></div></div>` : "";
@@ -1759,13 +1759,13 @@ function models() {
 }
 
 // ---- KPMC 2025 and 2026: the tournament's games, graded by every model, and a page per game (data/kpmc/R<n>.js; 2026: 2026-R<n>.js) ----------
-const KPMC_MODELS = [["mm2", "MM2-C-040"], ["ls2", "LS2-C-0CB"], ["mc2", "MC2-C-040"]];
+const KPMC_MODELS = [["mm2", "MM2-C-040"], ["ls2", "LS2-C-0C3"], ["mc2", "MC2-C-040"]];
 let kpmcModel = "mm2";   // the model whose grades the player cards show (the page's Model list)
 function kpmc() {
   const M = window.GR_MODELS;
   if (!M) { main.innerHTML = `<h2>KPMC</h2><p class="sub">The games' data (data/models.js) is not here.</p>`; return; }
   const K = M.kpmc_models, kcols = [["rc", `Rank curves<br><span class="mname">${K.rc}</span>`], ["nw", `V4 network<br><span class="mname">${K.nw}</span>`],
-    ["mm", `<span class="mname">MM2-C-040</span>`], ["ls", `<span class="mname">LS2-C-0CB</span>`], ["mc", `<span class="mname">MC2-C-040</span>`]];
+    ["mm", `<span class="mname">MM2-C-040</span>`], ["ls", `<span class="mname">LS2-C-0C3</span>`], ["mc", `<span class="mname">MC2-C-040</span>`]];
   // one block per game: both players highlight together and open the same page
   const side = g => `<th scope="row" class="l"><span class="who"><span class="stone" style="background:${g.color === "B" ? "#1f1f1e" : "#fafaf7"}"></span>${esc(g.player || COLOR_NAMES[g.color])}</span></th>` +
     kcols.map(([k]) => `<td>${rankHtml(rankText(g[k]))}</td>`).join("") + (g.zq == null ? "" : `<td>${g.zq.toFixed(1)}</td>`);

@@ -9,10 +9,10 @@ professional and AI games.
 | tab | what |
 |---|---|
 | About | what Go Ranks is, how it works, and the terms used |
-| Overview | the measures per rank band: Best Move %, Accuracy, Match %, Avg Point Loss, Game Difficulty (9d) %, ..., and the three models' average grade (MM2-C-040, LS2-C-0CB, MC2-C-040) |
+| Overview | the measures per rank band: Best Move %, Accuracy, Match %, Avg Point Loss, Game Difficulty (9d) %, ..., and the three models' average grade (MM2-C-040, LS2-C-0C3, MC2-C-040) |
 | Ranks | the same per rank, 15k to 9d, pro, top pro and AI, and a chart of each rank's range of play: declared rank against each model; where KGS and OGS ranks fall on the models' scale |
 | Rank curves | the rank curves model (RC3-C-000): each measure's median per rank |
-| Models | how the grading models evolved, from the rank curves and the V4 network to the current three, all trained on the same games: each model's rating scale and distance from declared ranks side by side on the same held-out games, where each rank sits inside each model, and the scale LS2-C-0CB and MC2-C-040 learned |
+| Models | how the grading models evolved, from the rank curves and the V4 network to the current three, all trained on the same games: each model's rating scale and distance from declared ranks side by side on the same held-out games, where each rank sits inside each model, and the scale LS2-C-0C3 and MC2-C-040 learned |
 | KPMC | the seven KPMC 2025 games and the seven KPMC 2026 games of Eric Yoder: every model's grades, and a page per game with the board, the grades by phase, the game timeline and the move data |
 | Data | what each measure means and how the games were analysed |
 
