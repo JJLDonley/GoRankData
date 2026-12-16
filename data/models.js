@@ -55,7 +55,21 @@ window.GR_MODELS = {
   {"round":"R6","color":"B","player":"Youngwoon Park","rc":9.43,"nw":9.71,"mm":9.73,"ls":8.41,"position":3.510,"mc":9.79,"zq":9.9},
   {"round":"R6","color":"W","player":"Albert Yen","rc":9.87,"nw":10.79,"mm":10.15,"ls":8.55,"position":3.726,"mc":10.17,"zq":10.4},
   {"round":"R7","color":"B","player":"Hyun-seok Shin","rc":11.08,"nw":9.88,"mm":9.53,"ls":8.21,"position":3.184,"mc":9.46,"zq":10.8},
-  {"round":"R7","color":"W","player":"Albert Yen","rc":10.70,"nw":9.62,"mm":9.82,"ls":8.36,"position":3.429,"mc":9.71,"zq":10.3}
+  {"round":"R7","color":"W","player":"Albert Yen","rc":10.70,"nw":9.62,"mm":9.82,"ls":8.36,"position":3.429,"mc":9.71,"zq":10.3},
+  {"year":2026,"round":"R1","color":"B","player":"Eric Yoder","rc":7.08,"nw":5.80,"mm":6.66,"ls":6.08,"position":0.126,"mc":7.40},
+  {"year":2026,"round":"R1","color":"W","player":"Alvaro Tirado","rc":5.80,"nw":6.80,"mm":5.70,"ls":5.52,"position":-0.563,"mc":5.67},
+  {"year":2026,"round":"R2","color":"B","player":"Eric Yoder","rc":8.24,"nw":8.41,"mm":9.09,"ls":7.98,"position":2.831,"mc":8.67},
+  {"year":2026,"round":"R2","color":"W","player":"Kibaek Kim","rc":10.94,"nw":10.46,"mm":9.13,"ls":8.01,"position":2.874,"mc":9.03},
+  {"year":2026,"round":"R3","color":"B","player":"Ondrej Kralik","rc":8.18,"nw":8.10,"mm":8.59,"ls":7.58,"position":2.196,"mc":8.21},
+  {"year":2026,"round":"R3","color":"W","player":"Eric Yoder","rc":10.19,"nw":9.38,"mm":10.00,"ls":8.33,"position":3.377,"mc":10.56},
+  {"year":2026,"round":"R4","color":"B","player":"Eric Yoder","rc":9.59,"nw":7.98,"mm":8.84,"ls":7.71,"position":2.408,"mc":8.31},
+  {"year":2026,"round":"R4","color":"W","player":"Zbynek Dach","rc":8.41,"nw":8.11,"mm":9.01,"ls":8.23,"position":3.218,"mc":8.77},
+  {"year":2026,"round":"R5","color":"B","player":"Denis Dobranis","rc":9.75,"nw":9.62,"mm":9.02,"ls":7.63,"position":2.279,"mc":9.09},
+  {"year":2026,"round":"R5","color":"W","player":"Eric Yoder","rc":9.58,"nw":8.96,"mm":9.52,"ls":8.01,"position":2.881,"mc":9.12},
+  {"year":2026,"round":"R6","color":"B","player":"Eric Yoder","rc":8.07,"nw":8.74,"mm":9.66,"ls":9.29,"position":4.967,"mc":10.91},
+  {"year":2026,"round":"R6","color":"W","player":"Gilles van Eeden","rc":8.28,"nw":9.68,"mm":8.87,"ls":7.84,"position":2.599,"mc":8.81},
+  {"year":2026,"round":"R7","color":"B","player":"Eric Yoder","rc":9.21,"nw":8.58,"mm":9.03,"ls":7.90,"position":2.703,"mc":9.02},
+  {"year":2026,"round":"R7","color":"W","player":"Xin Lei","rc":8.84,"nw":8.04,"mm":9.45,"ls":7.93,"position":2.745,"mc":8.82}
  ],
  "internal": [
   [-14,-10.08,-13.51,-12.84],

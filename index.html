@@ -270,11 +270,11 @@
 <dialog id="helpdlg"><form method="dialog"><h3></h3><div class="helpbody"></div><div style="text-align:right"><button>Close</button></div></form></dialog>
 </div>
 <div class="tip" id="tip"></div>
-<script>const DATA_VERSION = "dev";   // the publish step stamps each publish, so browsers never keep an older copy of the data</script>
-<script src="data/summary.js?v=dev"></script>
-<script src="data/rank_graph.js?v=dev"></script>
-<script src="data/models.js?v=dev"></script>
-<script src="data/summary_range.js?v=dev"></script>
+<script>const DATA_VERSION = "20261216000803";   // the publish step stamps each publish, so browsers never keep an older copy of the data</script>
+<script src="data/summary.js?v=20261216000803"></script>
+<script src="data/rank_graph.js?v=20261216000803"></script>
+<script src="data/models.js?v=20261216000803"></script>
+<script src="data/summary_range.js?v=20261216000803"></script>
 <script>
 "use strict";
 // Fixed names: phases and columns, in this order.
@@ -732,7 +732,7 @@ ${MTABLE([
   [`<a href="#ranks">Ranks</a>`, "Statistics by rank, and where KGS and OGS ranks fall on the models' scale."],
   [`<a href="#curves">Rank curves</a>`, "Graphs of each statistic by rank."],
   [`<a href="#models">Models</a>`, "The models, their accuracy and the scales they learned."],
-  [`<a href="#kpmc">KPMC</a>`, "Seven games from the KPMC 2025 tournament, with a board, each model's grades and the move data for every game."],
+  [`<a href="#kpmc">KPMC</a>`, "Seven games each from the KPMC 2025 and KPMC 2026 tournaments, with a board, each model's grades and the move data for every game."],
   [`<a href="#method">Data</a>`, "What each statistic means and how the games were analyzed."],
 ])}
 
@@ -1758,22 +1758,26 @@ function models() {
   ${scaleCard}`;
 }
 
-// ---- KPMC 2025: the tournament's games, graded by every model, and a page per game (data/kpmc/R<n>.js) ----------
+// ---- KPMC 2025 and 2026: the tournament's games, graded by every model, and a page per game (data/kpmc/R<n>.js; 2026: 2026-R<n>.js) ----------
 const KPMC_MODELS = [["mm2", "MM2-C-000"], ["ls2", "LS2-C-00B"], ["mc2", "MC2-C-000"]];
 let kpmcModel = "mm2";   // the model whose grades the player cards show (the page's Model list)
 function kpmc() {
   const M = window.GR_MODELS;
-  if (!M) { main.innerHTML = `<h2>KPMC 2025</h2><p class="sub">The games' data (data/models.js) is not here.</p>`; return; }
+  if (!M) { main.innerHTML = `<h2>KPMC</h2><p class="sub">The games' data (data/models.js) is not here.</p>`; return; }
   const K = M.kpmc_models, kcols = [["rc", `Rank curves<br><span class="mname">${K.rc}</span>`], ["nw", `V4 network<br><span class="mname">${K.nw}</span>`],
     ["mm", `<span class="mname">MM2-C-000</span>`], ["ls", `<span class="mname">LS2-C-00B</span>`], ["mc", `<span class="mname">MC2-C-000</span>`]];
   // one block per game: both players highlight together and open the same page
   const side = g => `<th scope="row" class="l"><span class="who"><span class="stone" style="background:${g.color === "B" ? "#1f1f1e" : "#fafaf7"}"></span>${esc(g.player || COLOR_NAMES[g.color])}</span></th>` +
-    kcols.map(([k]) => `<td>${rankHtml(rankText(g[k]))}</td>`).join("") + `<td>${g.zq.toFixed(1)}</td>`;
-  const rows = [...new Set(M.kpmc.map(g => g.round))].map((round, i) => { const two = M.kpmc.filter(g => g.round === round);
-    return `<tbody class="kgame" data-kpmc="${round}">` + two.map((g, j) => `<tr class="${i && !j ? "newgame" : ""}">${j ? "" : `<th scope="rowgroup" rowspan="${two.length}" class="l">Round ${round.slice(1)}</th>`}${side(g)}</tr>`).join("") + "</tbody>"; }).join("");
-  main.innerHTML = `<h2>KPMC 2025</h2>
+    kcols.map(([k]) => `<td>${rankHtml(rankText(g[k]))}</td>`).join("") + (g.zq == null ? "" : `<td>${g.zq.toFixed(1)}</td>`);
+  const rows = list => [...new Set(list.map(g => g.round))].map((round, i) => { const two = list.filter(g => g.round === round);
+    return `<tbody class="kgame" data-kpmc="${two[0].year === 2026 ? "2026-" : ""}${round}">` + two.map((g, j) => `<tr class="${i && !j ? "newgame" : ""}">${j ? "" : `<th scope="rowgroup" rowspan="${two.length}" class="l">Round ${round.slice(1)}</th>`}${side(g)}</tr>`).join("") + "</tbody>"; }).join("");
+  const table = (year, zq) => `<div class="scroll"><table class="mtable"><thead><tr><th class="l">Game</th><th class="l">Player</th>${kcols.map(c => `<th>${c[1]}</th>`).join("")}${zq ? "<th>Zhangqi</th>" : ""}</tr></thead>${rows(M.kpmc.filter(g => (g.year || 2025) === year))}</table></div>`;
+  main.innerHTML = `<h2>KPMC 2026</h2>
+  <div class="card"><p class="sub">Eric Yoder's seven games from the KPMC 2026 tournament, with the rank each model estimated for both players. The models were not trained on these games. Click a game to open its board and move data.</p>
+  ${table(2026)}</div>
+  <h2>KPMC 2025</h2>
   <div class="card"><p class="sub">Seven games from the KPMC 2025 tournament, with the rank each model estimated for both players. The models were not trained on these games. Zhangqi's grades come from a separate system with its own scale. Click a game to open its board and move data.</p>
-  <div class="scroll"><table class="mtable"><thead><tr><th class="l">Game</th><th class="l">Player</th>${kcols.map(c => `<th>${c[1]}</th>`).join("")}<th>Zhangqi</th></tr></thead>${rows}</table></div></div>`;
+  ${table(2025, true)}</div>`;
 }
 function loadKpmc(id, then) {
   if (window.GR_KPMC && window.GR_KPMC[id]) return then(window.GR_KPMC[id]);
@@ -1796,9 +1800,10 @@ function kpmcCard(d, c) {   // the player: the chosen model's grade of the game 
     </div></div>`;
 }
 function kpmcGame(id) {
-  if (!/^R[1-7]$/.test(id)) return kpmc();
+  if (!/^(2026-)?R[1-7]$/.test(id)) return kpmc();
+  const year = id.startsWith("2026-") ? 2026 : 2025, round = `Round ${id.slice(-1)}`;
   cur = { id, game: null, move: 0, tab: "timeline" };
-  main.innerHTML = `<button class="back" data-kpmc="">← KPMC 2025</button><div class="kvhead"><h2 id="khead">Round ${id.slice(1)}</h2>
+  main.innerHTML = `<button class="back" data-kpmc="">← KPMC ${year}</button><div class="kvhead"><h2 id="khead">${round}</h2>
       <label>Model <select id="kmodel">${KPMC_MODELS.map(([m, n]) => `<option value="${m}" ${m === kpmcModel ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>
     <div class="gv kv">
       <div class="card gv-board"><div id="boardbox">Loading…</div></div>
@@ -1822,7 +1827,7 @@ function kpmcGame(id) {
     if (!d) { document.getElementById("boardbox").textContent = "This game's data did not load."; return; }
     cur.game = d;
     cur.groups = ["B", "W"].map(c => ({ label: `${COLOR_NAMES[c]} · ${d.names[c]}`, rows: d.rows[c], color: c }));
-    document.getElementById("khead").textContent = `Round ${id.slice(1)} · ${d.names.B} (Black) – ${d.names.W} (White) · komi ${d.komi}`;
+    document.getElementById("khead").textContent = `${round} · ${d.names.B} (Black) – ${d.names.W} (White) · komi ${d.komi}`;
     const cards = () => { document.getElementById("pcards").innerHTML = ["B", "W"].map(c => kpmcCard(d, c)).join(""); };
     document.getElementById("kmodel").onchange = e => { kpmcModel = e.target.value; cards(); };
     cards();
